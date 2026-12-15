@@ -1,0 +1,961 @@
+diff -ruN -x '*.bak' /tmp/v2/tree/DSP/p4b/dkr.h tree/DSP/p4b/dkr.h
+--- /tmp/v2/tree/DSP/p4b/dkr.h	1970-01-01 12:00:00.000000000 +1200
++++ tree/DSP/p4b/dkr.h	2026-12-15 21:14:40.759482508 +1300
+@@ -0,0 +1,344 @@
++// dkr.h — DSP 4b: bộ giải DK rút gọn cổng phi tuyến (Schur) từ chính danh sách phần tử netlist, double, RT-safe sau build().
++// Ý tưởng: phần tuyến tính (R, C hình thang, nguồn Norton, BJT/diode đã tuyến tính hoá quanh DC) gộp thành ma trận hằng; chỉ các cổng phi tuyến
++// (junction BE của BJT, kênh JFET) được lặp Newton. Phương trình thiết bị = mna.h (Gummel-Poon ngspice, JFET level 1), không hằng fit nào.
++//   x = M (Bz z + Bu u + b0 - Ni i);  vp = Sp x ;  vp = vp0 + Ki i(vp)  (Newton trên cổng);  z' = 2g.v_cap - z (trapezoid).
++// Điểm DC lấy từ chính mna::Circuit dựng lại từ cùng danh sách phần tử (không dùng số do tay đo).
++#pragma once
++#include <cmath>
++#include <cstdio>
++#include <vector>
++#include <algorithm>
++#include <cstring>
++#include "mna.h"
++
++#ifndef DKR_EG
++#define DKR_EG 1.0
++#endif
++namespace dkr {
++using mna::kVt; using mna::kGmin; using mna::sexp;
++constexpr int GND = -1;
++constexpr int MD = 6;
++
++// exp nhanh (khoảng giảm n·ln2 + Taylor bậc 12, sai số tương đối < 1e-14 trên [-700, 80])
++inline double fexp(double x) {
++  x = x < -700.0 ? -700.0 : (x > 80.0 ? 80.0 : x);
++  const double n = std::nearbyint(x * 1.4426950408889634);
++  const double r = (x - n * 6.93147180369123816490e-01) - n * 1.90821492927058770002e-10;
++  double p = 1.0 / 479001600.0;
++  p = p * r + 1.0 / 39916800.0; p = p * r + 1.0 / 3628800.0; p = p * r + 1.0 / 362880.0; p = p * r + 1.0 / 40320.0; p = p * r + 1.0 / 5040.0;
++  p = p * r + 1.0 / 720.0; p = p * r + 1.0 / 120.0; p = p * r + 1.0 / 24.0; p = p * r + 1.0 / 6.0; p = p * r + 0.5; p = p * r + 1.0; p = p * r + 1.0;
++  const long long bits = ((long long)n + 1023LL) << 52; double sc; std::memcpy(&sc, &bits, sizeof(sc));
++  return p * sc;
++}
++struct BjtOut { double cc, cb, gmve, gmvc, gpve, gpvc; };
++// hằng số suy ra từ card (tính một lần khi build): tránh chia/pow trong vòng Newton; phương trình = ngspice bjtload (mna.h stampDevices)
++struct BjtK {
++  double IS, ive, ivc, ISive, ISivc, ISE, ISEivn, ivn, ISC, ISCivcn, ivcn, iBF, iBR, ivaf, ivar, oik, oikr, nk, a[8], b[8]; bool hasISE, hasISC;
++  void set(const mna::BjtCard& m) {
++    IS = m.IS; ive = 1.0 / (m.NF * kVt); ivc = 1.0 / (m.NR * kVt); ISive = IS * ive; ISivc = IS * ivc;
++    hasISE = m.ISE > 0; ISE = m.ISE; ivn = 1.0 / (m.NE * kVt); ISEivn = ISE * ivn;
++    hasISC = m.ISC > 0; ISC = m.ISC; ivcn = 1.0 / (m.NC * kVt); ISCivcn = ISC * ivcn;
++    iBF = 1.0 / m.BF; iBR = 1.0 / m.BR;
++    ivaf = m.VAF > 0 ? 1.0 / m.VAF : 0.0; ivar = m.VAR > 0 ? 1.0 / m.VAR : 0.0;
++    oik = m.IKF > 0 ? 1.0 / m.IKF : 0.0; oikr = m.IKR > 0 ? 1.0 / m.IKR : 0.0; nk = m.NK > 0 ? m.NK : 0.5;
++    double c = 1.0; for (int k = 0; k < 8; ++k) { a[k] = c; b[k] = k * c; c *= (nk - k) / (k + 1.0); }   // (1+x)^nk = sum a_k x^k
++  }
++};
++inline BjtOut bjtEvalK(const BjtK& k, double vbe, double vbc) {
++  const double eb = fexp(vbe * k.ive), xc = vbc * k.ivc, ec = xc < -40.0 ? 0.0 : fexp(xc);
++  const double cbe = k.IS * (eb - 1.0) + kGmin * vbe, gbe = k.ISive * eb + kGmin;
++  const double cbc = k.IS * (ec - 1.0) + kGmin * vbc, gbc = k.ISivc * ec + kGmin;
++  double cben = 0, gben = 0, cbcn = 0, gbcn = 0;
++  if (k.hasISE) { const double t = fexp(vbe * k.ivn); cben = k.ISE * (t - 1.0); gben = k.ISEivn * t; }
++  if (k.hasISC) { const double xn = vbc * k.ivcn; if (xn > -40.0) { const double t = fexp(xn); cbcn = k.ISC * (t - 1.0); gbcn = k.ISCivcn * t; } else cbcn = -k.ISC; }
++  const double q1 = 1.0 / std::max(1e-3, 1.0 - k.ivaf * vbc - k.ivar * vbe);
++  double qb, dqbdve, dqbdvc;
++  if (k.oik == 0 && k.oikr == 0) { qb = q1; dqbdve = q1 * qb * k.ivar; dqbdvc = q1 * qb * k.ivaf; }
++  else {
++    const double q2 = k.oik * cbe + k.oikr * cbc, arg = std::max(0.0, 1.0 + 4.0 * q2), x = 4.0 * q2;
++    double sq, dsq;
++    if (arg == 0.0) { sq = 1.0; dsq = 0.0; }
++    else if (x < 0.1 && x > -0.1) {   // chuỗi (1+x)^nk, 8 số hạng: sai số < 1e-9
++      sq = (((((((k.a[7] * x + k.a[6]) * x + k.a[5]) * x + k.a[4]) * x + k.a[3]) * x + k.a[2]) * x + k.a[1]) * x + k.a[0]);
++      dsq = 4.0 * ((((((k.b[7] * x + k.b[6]) * x + k.b[5]) * x + k.b[4]) * x + k.b[3]) * x + k.b[2]) * x + k.b[1]);
++    } else { sq = std::exp(k.nk * std::log(arg)); dsq = 4.0 * k.nk * sq / arg; }
++    qb = 0.5 * q1 * (1.0 + sq);
++    dqbdve = q1 * (qb * k.ivar + 0.5 * dsq * k.oik * gbe);
++    dqbdvc = q1 * (qb * k.ivaf + 0.5 * dsq * k.oikr * gbc);
++  }
++  const double iqb = 1.0 / qb, d = cbe - cbc;
++  BjtOut o;
++  o.cc = d * iqb - cbc * k.iBR - cbcn;
++  o.cb = cbe * k.iBF + cben + cbc * k.iBR + cbcn;
++  o.gmve = gbe * iqb - d * iqb * iqb * dqbdve;
++  o.gmvc = -gbc * iqb - d * iqb * iqb * dqbdvc - gbc * k.iBR - gbcn;
++  o.gpve = gbe * k.iBF + gben; o.gpvc = gbc * k.iBR + gbcn;
++  return o;
++}
++inline BjtOut bjtEval(const mna::BjtCard& m, double vbe, double vbc) { BjtK k; k.set(m); return bjtEvalK(k, vbe, vbc); }
++struct JfOut { double id, gm, gds; };
++inline JfOut jfEval(const mna::JfetCard& m, double vgs, double vds) {   // = mna.h JFET level 1 (đảo D/S khi vds < 0)
++  auto f = [&m](double vg, double vd, double& gmg, double& gdd) {
++    const double vt = vg - m.VTO;
++    if (vt <= 0) { gmg = gdd = 0; return 0.0; }
++    const double l = 1.0 + m.LAMBDA * vd;
++    if (vd < vt) { gmg = 2.0 * m.BETA * vd * l; gdd = m.BETA * (2.0 * vt - 2.0 * vd) * l + m.BETA * vd * (2.0 * vt - vd) * m.LAMBDA; return m.BETA * vd * (2.0 * vt - vd) * l; }
++    gmg = 2.0 * m.BETA * vt * l; gdd = m.BETA * vt * vt * m.LAMBDA; return m.BETA * vt * vt * l;
++  };
++  JfOut o; double a, b;
++  if (vds >= 0) { o.id = f(vgs, vds, a, b); o.gm = a; o.gds = b; }
++  else { const double vgd = vgs - vds; const double fr = f(vgd, -vds, a, b); o.id = -fr; o.gm = -a; o.gds = a + b; }
++  return o;
++}
++
++// ------------------------------------------------------------------ mô tả mạch (build-time)
++struct Net {
++  int n = 0; std::vector<double> fv; bool dropJcaps = false;   // dropJcaps: bỏ tụ tiếp giáp pF (kiểm bằng null trước khi dùng)
++  struct Rr { int a, b; double g; }; struct Cc { int a, b; double c; };
++  struct Qd { int c, b, e, p; mna::BjtCard m; bool lin; };
++  struct Jd { int d, g, s; mna::JfetCard m; };
++  struct Dd { int a, k; mna::DiodeCard m; };
++  struct In { int a; double g; };
++  std::vector<Rr> R_; std::vector<Cc> C_; std::vector<Qd> Q_; std::vector<Jd> J_; std::vector<Dd> D_; std::vector<In> U_;
++  int node() { return n++; }
++  int fixedNode(double v) { fv.push_back(v); return -1 - (int)fv.size(); }
++  void R(int a, int b, double r) { R_.push_back({a, b, 1.0 / r}); }
++  void C(int a, int b, double c) { C_.push_back({a, b, c}); }
++  void Q(int c, int b, int e, const mna::BjtCard& m, int p, bool lin = false) { Q_.push_back({c, b, e, p, m, lin}); }
++  void J(int d, int g, int s, const mna::JfetCard& m) {
++    int di = d, si = s;
++    if (m.RD > 0) { di = node(); R(d, di, m.RD); }
++    if (m.RS > 0) { si = node(); R(s, si, m.RS); }
++    J_.push_back({di, g, si, m});
++  }
++  void D(int a, int k, const mna::DiodeCard& m) { int ai = a; if (m.RS > 0) { ai = node(); R(a, ai, m.RS); } D_.push_back({ai, k, m}); }
++  int input(int a, double rsrc) { U_.push_back({a, 1.0 / rsrc}); return (int)U_.size() - 1; }
++  double vfix(int id) const { return id >= 0 ? 0.0 : (id == GND ? 0.0 : fv[(size_t)(-2 - id)]); }
++  // DC: dựng lại cùng danh sách phần tử trong mna::Circuit (oracle-grade), nguồn vào = uDc
++  bool dc(std::vector<double>& vdc, const std::vector<double>& uDc) const {
++    mna::Circuit c; for (int i = 0; i < n; ++i) c.node(); for (double v : fv) c.fixedNode(v);
++    for (auto& r : R_) c.R(r.a, r.b, 1.0 / r.g);
++    for (auto& k : C_) c.C(k.a, k.b, k.c);
++    for (auto& q : Q_) c.Q(q.c, q.b, q.e, q.m, q.p);
++    for (auto& j : J_) { mna::JfetCard m = j.m; m.RD = m.RS = 0.0; c.J(j.d, j.g, j.s, m); }
++    for (auto& d : D_) { mna::DiodeCard m = d.m; m.RS = 0.0; c.D(d.a, d.k, m); }
++    std::vector<int> si; for (auto& u : U_) si.push_back(c.Vin(u.a, 1.0 / u.g));
++    c.leak(1e12); c.finalize(1e-5);
++    for (size_t k = 0; k < si.size(); ++k) c.setInput(si[k], k < uDc.size() ? uDc[k] : 0.0);
++    const bool ok = c.dcop(); vdc.assign((size_t)n, 0.0); for (int i = 0; i < n; ++i) vdc[(size_t)i] = c.v(i);
++    return ok;
++  }
++};
++
++// ------------------------------------------------------------------ bộ giải chạy (RT)
++struct Dev { int type = 0, pk = 0, ik = 0, p = 1; BjtK k{}; double nvt = 0; mna::JfetCard jf{}; double vcBE = 0; double dIS = 0; };   // type 0 BJT, 1 JFET, 2 diode
++// Kích thước (NC tụ, NP cổng, NI dòng, NU vào, NO ra, ND thiết bị) là hằng biên dịch -> vòng lặp trải phẳng; build() báo false nếu mạch không khớp.
++// ma trận thưa dạng CSR dựng lúc prep() (mẫu thưa biết sau khi build; chỉ giữ phần tử khác 0)
++template <int R, int C> struct Sp {
++  int rp[R + 1] = {0}; int ci[R * C + 1] = {0}; double va[R * C + 1] = {0}; int nr = 0;
++  void add(const double* row) { int e = rp[nr]; for (int c = 0; c < C; ++c) if (std::fabs(row[c]) > 1e-15) { ci[e] = c; va[e] = row[c]; ++e; } rp[++nr] = e; }
++  inline double dot(int r, const double* x) const { double s = 0; for (int e = rp[r]; e < rp[r + 1]; ++e) s += va[e] * x[ci[e]]; return s; }
++};
++template <int NC, int NP, int NI, int NU, int NO, int ND, int NN = NP>
++struct RedT {
++  static constexpr int nc = NC, np = NP, ni = NI, nu = NU, no = NO, nd = ND, nn = NN, nl = NP - NN;
++  int portN[NN], portL[NP - NN + 1]; bool lagBC = true;
++  int maxIt = 12; double tol = 1e-7; bool traceOn = false;
++  alignas(16) double Pz[NP][NC], Pu[NP][NU], p0[NP], Ki[NP][NI];
++  alignas(16) double Zz[NC][NC], Zu[NC][NU], Zi[NC][NI], z0[NC];
++  alignas(16) double Oz[NO][NC], Ou[NO][NU], Oi[NO][NI], o0[NO];
++  Dev dev[ND];
++  double zdc[NC], vdc[NP], z[NC], v[NP], vm1[NP], i[NI]; long iters = 0, fails = 0;
++
++  bool build(const Net& net, double h, const std::vector<double>& vd, const std::vector<int>& outs) {
++    const int n = net.n; std::vector<double> A((size_t)n * n, 0.0), b0((size_t)n, 0.0);
++    auto vf = [&](int id) { return net.vfix(id); };
++    auto term = [&](int row, int col, double g) { if (row < 0) return; if (col >= 0) A[(size_t)row * n + col] += g; else b0[(size_t)row] -= g * vf(col); };
++    auto vccs = [&](int a, int bb, int cp, int cn, double g) { term(a, cp, g); term(a, cn, -g); term(bb, cp, -g); term(bb, cn, g); };
++    auto cond = [&](int a, int bb, double g) { vccs(a, bb, a, bb, g); };
++    auto isrc = [&](int a, int bb, double I) { if (a >= 0) b0[(size_t)a] -= I; if (bb >= 0) b0[(size_t)bb] += I; };
++    auto V = [&](int id) { return id >= 0 ? vd[(size_t)id] : vf(id); };
++    for (int k = 0; k < n; ++k) A[(size_t)k * n + k] += 1e-12;
++    for (auto& r : net.R_) cond(r.a, r.b, r.g);
++    for (auto& u : net.U_) cond(u.a, GND, u.g);
++    struct Cp { int a, b; double c; }; std::vector<Cp> caps; for (auto& k : net.C_) caps.push_back({k.a, k.b, k.c});
++    int ndv = 0, npp = 0, nii = 0;
++    struct Pt { int a, b, p; }; std::vector<Pt> ports; struct Cu { int a, b; }; std::vector<Cu> curs;
++    for (auto& q : net.Q_) {
++      const double vbe = q.p * (V(q.b) - V(q.e)), vbc = q.p * (V(q.b) - V(q.c));
++      double c1, qq; mna::depl(vbe, q.m.CJE, q.m.VJE, q.m.MJE, qq, c1); if (c1 > 0 && !(net.dropJcaps && !q.lin)) caps.push_back({q.b, q.e, c1});
++      mna::depl(vbc, q.m.CJC, q.m.VJC, q.m.MJC, qq, c1); if (c1 > 0 && !(net.dropJcaps && !q.lin)) caps.push_back({q.b, q.c, c1});
++      const BjtOut o = bjtEval(q.m, vbe, vbc);
++      if (q.lin) {   // tuyến tính hoá quanh DC (như stamp của mna.h)
++        vccs(q.c, q.e, q.b, q.e, o.gmve); vccs(q.c, q.e, q.b, q.c, o.gmvc); isrc(q.c, q.e, q.p * (o.cc - o.gmve * vbe - o.gmvc * vbc));
++        vccs(q.b, q.e, q.b, q.e, o.gpve); vccs(q.b, q.e, q.b, q.c, o.gpvc); isrc(q.b, q.e, q.p * (o.cb - o.gpve * vbe - o.gpvc * vbc));
++      } else {
++        if (ndv >= ND) return false;
++        Dev& d = dev[ndv++]; d.type = 0; d.pk = npp; d.ik = nii; d.p = q.p; d.k.set(q.m); d.nvt = q.m.NF * kVt; d.vcBE = mna::vcritOf(q.m.NF * kVt, q.m.IS);
++        ports.push_back({q.b, q.e, q.p}); ports.push_back({q.b, q.c, q.p}); curs.push_back({q.c, q.e}); curs.push_back({q.b, q.e}); npp += 2; nii += 2;
++      }
++    }
++    for (auto& j : net.J_) {
++      const double vgs = V(j.g) - V(j.s), vgd = V(j.g) - V(j.d); double c1, qq;
++      mna::depl(vgs, j.m.CGS, j.m.PB, 0.5, qq, c1); if (c1 > 0) caps.push_back({j.g, j.s, c1});
++      mna::depl(vgd, j.m.CGD, j.m.PB, 0.5, qq, c1); if (c1 > 0) caps.push_back({j.g, j.d, c1});
++      if (ndv >= ND) return false;
++      Dev& d = dev[ndv++]; d.type = 1; d.pk = npp; d.ik = nii; d.jf = j.m;
++      ports.push_back({j.g, j.s, 1}); ports.push_back({j.d, j.s, 1}); curs.push_back({j.d, j.s}); npp += 2; nii += 1;
++    }
++    for (auto& dd : net.D_) {
++      const double vd0 = V(dd.a) - V(dd.k); double c1, qq; mna::depl(vd0, dd.m.CJO, dd.m.VJ, dd.m.M, qq, c1); if (c1 > 0 && !net.dropJcaps) caps.push_back({dd.a, dd.k, c1});
++      if (ndv >= ND) return false;
++      Dev& d = dev[ndv++]; d.type = 2; d.pk = npp; d.ik = nii; d.nvt = dd.m.N * kVt; d.dIS = dd.m.IS; d.vcBE = mna::vcritOf(d.nvt, dd.m.IS);
++      ports.push_back({dd.a, dd.k, 1}); curs.push_back({dd.a, dd.k}); npp += 1; nii += 1;
++    }
++    if ((int)caps.size() != NC || npp != NP || nii != NI || (int)net.U_.size() != NU || (int)outs.size() != NO || ndv != ND) return false;
++    for (int k = 0; k < NC; ++k) cond(caps[(size_t)k].a, caps[(size_t)k].b, 2.0 * caps[(size_t)k].c / h);
++    std::vector<double> M((size_t)n * n, 0.0), W = A; for (int k = 0; k < n; ++k) M[(size_t)k * n + k] = 1.0;
++    for (int k = 0; k < n; ++k) {
++      int pr = k; for (int r = k + 1; r < n; ++r) if (std::fabs(W[(size_t)r * n + k]) > std::fabs(W[(size_t)pr * n + k])) pr = r;
++      if (std::fabs(W[(size_t)pr * n + k]) < 1e-300) return false;
++      if (pr != k) for (int c = 0; c < n; ++c) { std::swap(W[(size_t)k * n + c], W[(size_t)pr * n + c]); std::swap(M[(size_t)k * n + c], M[(size_t)pr * n + c]); }
++      const double inv = 1.0 / W[(size_t)k * n + k]; for (int c = 0; c < n; ++c) { W[(size_t)k * n + c] *= inv; M[(size_t)k * n + c] *= inv; }
++      for (int r = 0; r < n; ++r) if (r != k) { const double f = W[(size_t)r * n + k]; if (f != 0.0) for (int c = 0; c < n; ++c) { W[(size_t)r * n + c] -= f * W[(size_t)k * n + c]; M[(size_t)r * n + c] -= f * M[(size_t)k * n + c]; } }
++    }
++    std::vector<double> Mz((size_t)n * NC, 0.0), Mu((size_t)n * NU, 0.0), m0((size_t)n, 0.0), Mi((size_t)n * NI, 0.0);
++    for (int r = 0; r < n; ++r) {
++      for (int k = 0; k < NC; ++k) { double s = 0; const auto& c = caps[(size_t)k]; if (c.a >= 0) s += M[(size_t)r * n + c.a]; if (c.b >= 0) s -= M[(size_t)r * n + c.b]; Mz[(size_t)r * NC + k] = s; }
++      for (int k = 0; k < NU; ++k) Mu[(size_t)r * NU + k] = M[(size_t)r * n + net.U_[(size_t)k].a] * net.U_[(size_t)k].g;
++      { double s = 0; for (int c = 0; c < n; ++c) s += M[(size_t)r * n + c] * b0[(size_t)c]; m0[(size_t)r] = s; }
++      for (int k = 0; k < NI; ++k) { double s = 0; const auto& c = curs[(size_t)k]; if (c.a >= 0) s -= M[(size_t)r * n + c.a]; if (c.b >= 0) s += M[(size_t)r * n + c.b]; Mi[(size_t)r * NI + k] = s; }
++    }
++    auto rowOf = [&](int a, int bb, double sgn, const std::vector<double>& Mx, int cols, double* out) {
++      for (int c = 0; c < cols; ++c) { double s = 0; if (a >= 0) s += Mx[(size_t)a * cols + c]; if (bb >= 0) s -= Mx[(size_t)bb * cols + c]; out[c] = sgn * s; } };
++    auto offs = [&](int a, int bb, double sgn) { double s = 0; if (a >= 0) s += m0[(size_t)a]; else s += vf(a); if (bb >= 0) s -= m0[(size_t)bb]; else s -= vf(bb); return sgn * s; };
++    double tmp[64];
++    for (int k = 0; k < NP; ++k) {
++      const auto& pt = ports[(size_t)k];
++      rowOf(pt.a, pt.b, pt.p, Mz, NC, tmp); for (int c = 0; c < NC; ++c) Pz[k][c] = tmp[c];
++      rowOf(pt.a, pt.b, pt.p, Mu, NU, tmp); for (int c = 0; c < NU; ++c) Pu[k][c] = tmp[c];
++      rowOf(pt.a, pt.b, pt.p, Mi, NI, tmp); for (int c = 0; c < NI; ++c) Ki[k][c] = tmp[c];
++      p0[k] = offs(pt.a, pt.b, pt.p);
++    }
++    for (int k = 0; k < NC; ++k) {
++      const auto& cp = caps[(size_t)k]; const double g2 = 4.0 * cp.c / h;   // z' = 2g v - z, g = 2C/h
++      rowOf(cp.a, cp.b, 1.0, Mz, NC, tmp); for (int c = 0; c < NC; ++c) Zz[k][c] = g2 * tmp[c] - (c == k ? 1.0 : 0.0);
++      rowOf(cp.a, cp.b, 1.0, Mu, NU, tmp); for (int c = 0; c < NU; ++c) Zu[k][c] = g2 * tmp[c];
++      rowOf(cp.a, cp.b, 1.0, Mi, NI, tmp); for (int c = 0; c < NI; ++c) Zi[k][c] = g2 * tmp[c];
++      z0[k] = g2 * offs(cp.a, cp.b, 1.0);
++      zdc[k] = 2.0 * cp.c / h * (V(cp.a) - V(cp.b));
++    }
++    for (int k = 0; k < NO; ++k) {
++      const int o = outs[(size_t)k];
++      rowOf(o, GND, 1.0, Mz, NC, tmp); for (int c = 0; c < NC; ++c) Oz[k][c] = tmp[c];
++      rowOf(o, GND, 1.0, Mu, NU, tmp); for (int c = 0; c < NU; ++c) Ou[k][c] = tmp[c];
++      rowOf(o, GND, 1.0, Mi, NI, tmp); for (int c = 0; c < NI; ++c) Oi[k][c] = tmp[c];
++      o0[k] = m0[(size_t)o];
++    }
++    for (int k = 0; k < NP; ++k) { const auto& pt = ports[(size_t)k]; vdc[k] = pt.p * (V(pt.a) - V(pt.b)); }
++    { int a = 0, l = 0; std::vector<char> isL((size_t)NP, 0);
++      if (NN < NP) for (int d = 0; d < ND; ++d) if (dev[d].type == 0) isL[(size_t)dev[d].pk + 1] = 1;   // cổng BC: cố định theo mẫu trước
++      for (int k = 0; k < NP; ++k) { if (isL[(size_t)k]) { if (l < NP - NN) portL[l++] = k; else return false; } else { if (a < NN) portN[a++] = k; else return false; } }
++      if (a != NN || l != NP - NN) return false; }
++    reset();
++    return true;
++  }
++  void reset() { prepped_ = false; std::memcpy(z, zdc, sizeof(z)); std::memcpy(v, vdc, sizeof(v)); std::memcpy(vm1, vdc, sizeof(vm1)); for (int k = 0; k < NI; ++k) i[k] = 0; evalAll(v, i, nullptr); }
++
++  inline void evalAll(const double* vv, double* ii, double (*jac)[4]) const {
++    for (int d = 0; d < ND; ++d) {
++      const Dev& dv = dev[d];
++      if (dv.type == 0) {
++        const BjtOut o = bjtEvalK(dv.k, vv[dv.pk], vv[dv.pk + 1]);
++        ii[dv.ik] = dv.p * o.cc; ii[dv.ik + 1] = dv.p * o.cb;
++        if (jac) { jac[d][0] = dv.p * o.gmve; jac[d][1] = dv.p * o.gmvc; jac[d][2] = dv.p * o.gpve; jac[d][3] = dv.p * o.gpvc; }
++      } else if (dv.type == 2) {
++        const double vd = vv[dv.pk]; const double e = vd > -37.0 * dv.nvt ? fexp(vd / dv.nvt) : 0.0;
++        ii[dv.ik] = dv.dIS * (e - 1.0) + kGmin * vd; if (jac) jac[d][0] = dv.dIS / dv.nvt * e + kGmin;
++      } else {
++        const JfOut o = jfEval(dv.jf, vv[dv.pk], vv[dv.pk + 1]);
++        ii[dv.ik] = o.id; if (jac) { jac[d][0] = o.gm; jac[d][1] = o.gds; }
++      }
++    }
++  }
++
++  // gom sẵn các hàng/cột Newton để vòng lặp không có chỉ số gián tiếp (build() gọi prep())
++  double KiN[NN][NI], KiL[(NP - NN) > 0 ? (NP - NN) : 1][NI]; int colDev[NN], colWh[NN];
++  static constexpr int NL1 = (NP - NN) > 0 ? (NP - NN) : 1;
++  Sp<NN, NC + NU> spPN; Sp<NL1, NC + NU> spPL; Sp<NC, NC + NU + NI> spZ; Sp<NO, NC + NU + NI> spO; Sp<NN, NI> spKN; Sp<NL1, NI> spKL;
++  void prepSp() {
++    double row[NC + NU + NI];
++    spPN = {}; spPL = {}; spZ = {}; spO = {}; spKN = {}; spKL = {};
++    for (int a = 0; a < NN; ++a) { const int k = portN[a]; for (int c = 0; c < NC; ++c) row[c] = Pz[k][c]; for (int c = 0; c < NU; ++c) row[NC + c] = Pu[k][c]; spPN.add(row); spKN.add(Ki[k]); }
++    for (int l = 0; l < NP - NN; ++l) { const int k = portL[l]; for (int c = 0; c < NC; ++c) row[c] = Pz[k][c]; for (int c = 0; c < NU; ++c) row[NC + c] = Pu[k][c]; spPL.add(row); spKL.add(Ki[k]); }
++    for (int k = 0; k < NC; ++k) { for (int c = 0; c < NC; ++c) row[c] = Zz[k][c]; for (int c = 0; c < NU; ++c) row[NC + c] = Zu[k][c]; for (int c = 0; c < NI; ++c) row[NC + NU + c] = Zi[k][c]; spZ.add(row); }
++    for (int k = 0; k < NO; ++k) { for (int c = 0; c < NC; ++c) row[c] = Oz[k][c]; for (int c = 0; c < NU; ++c) row[NC + c] = Ou[k][c]; for (int c = 0; c < NI; ++c) row[NC + NU + c] = Oi[k][c]; spO.add(row); }
++  }
++  void prep() {
++    prepSp();
++    for (int a = 0; a < NN; ++a) { for (int c = 0; c < NI; ++c) KiN[a][c] = Ki[portN[a]][c];
++      colDev[a] = -1; colWh[a] = 0;
++      for (int d = 0; d < ND; ++d) { if (dev[d].pk == portN[a]) { colDev[a] = d; colWh[a] = 0; } else if (dev[d].type != 2 && dev[d].pk + 1 == portN[a]) { colDev[a] = d; colWh[a] = 1; } } }
++    for (int l = 0; l < NP - NN; ++l) for (int c = 0; c < NI; ++c) KiL[l][c] = Ki[portL[l]][c];
++  }
++  inline void step(const double* u, double* y) {
++    if (!prepped_) { prep(); prepped_ = true; }
++    double pN[NN]; double pL[(NP - NN) > 0 ? (NP - NN) : 1];
++    double xz[NC + NU + NI]; for (int c = 0; c < NC; ++c) xz[c] = z[c]; for (int c = 0; c < NU; ++c) xz[NC + c] = u[c];
++    for (int a = 0; a < NN; ++a) pN[a] = p0[portN[a]] + spPN.dot(a, xz);
++    for (int l = 0; l < NP - NN; ++l) pL[l] = p0[portL[l]] + spPL.dot(l, xz);
++    double tmp[NP]; for (int k = 0; k < NP; ++k) tmp[k] = v[k]; double vsv[NP], vm1sv[NP]; for (int k = 0; k < NP; ++k) { vsv[k] = v[k]; vm1sv[k] = vm1[k]; } for (int a = 0; a < NN; ++a) { const int k = portN[a]; v[k] = v[k] + DKR_EG * (v[k] - vm1[k]); } for (int k = 0; k < NP; ++k) vm1[k] = tmp[k];   // dự báo tuyến tính (hệ số DKR_EG: 1 = ngoại suy đầy đủ)   // dự báo tuyến tính
++    double jac[ND][4];
++    int it = 0; bool ok = false; double dI[NI]; double alpha = 1.0; int mi = maxIt; bool retry = false;
++  again:
++    for (; it < mi; ++it) {
++      evalAll(v, i, jac);
++      double Jr[NN][NN], r[NN];
++      for (int a = 0; a < NN; ++a) r[a] = pN[a] + spKN.dot(a, i) - v[portN[a]];
++      for (int col = 0; col < NN; ++col) {
++        const Dev& dv = dev[colDev[col]]; const double* J = jac[colDev[col]];
++        if (dv.type == 0) { const double g0 = colWh[col] == 0 ? J[0] : J[1], g1 = colWh[col] == 0 ? J[2] : J[3]; for (int a = 0; a < NN; ++a) Jr[a][col] = (a == col ? 1.0 : 0.0) - (KiN[a][dv.ik] * g0 + KiN[a][dv.ik + 1] * g1); }
++        else { const double g0 = colWh[col] == 0 ? J[0] : J[1]; for (int a = 0; a < NN; ++a) Jr[a][col] = (a == col ? 1.0 : 0.0) - KiN[a][dv.ik] * g0; }
++      }
++      for (int k = 0; k < NN; ++k) {
++        const double inv = 1.0 / Jr[k][k];
++        for (int q = k + 1; q < NN; ++q) { const double f = Jr[q][k] * inv; for (int c = k + 1; c < NN; ++c) Jr[q][c] -= f * Jr[k][c]; r[q] -= f * r[k]; }
++      }
++      for (int k = NN - 1; k >= 0; --k) { double s = r[k]; for (int c = k + 1; c < NN; ++c) s -= Jr[k][c] * r[c]; r[k] = s / Jr[k][k]; }
++      double mx = 0;
++      for (int a = 0; a < NN; ++a) {
++        const int pa = portN[a]; double vn = v[pa] + alpha * r[a];
++        const Dev& dv = dev[colDev[a]]; if (dv.type != 1) { bool lim = false; vn = mna::pnjlim(vn, v[pa], dv.nvt, dv.vcBE, lim); }
++        const double dvv = vn - v[pa]; { const double ad = std::fabs(dvv); if (!(ad <= mx)) mx = ad; } v[pa] = vn;   // NaN làm mx = NaN -> không hội tụ
++        const double* J = jac[colDev[a]];   // i += J.dv (để khỏi eval lại điểm cuối)
++        if (dv.type == 0) { i[dv.ik] += J[0] * dvv; i[dv.ik + 1] += J[2] * dvv; }
++        else if (colWh[a] == 0) i[dv.ik] += J[0] * dvv; else i[dv.ik] += J[1] * dvv;
++      }
++#ifdef DKR_TRACE
++      if (traceOn) std::printf("  it %d mx %.3g\n", it, mx);
++#endif
++      if (mx < tol) { ok = true; ++it; break; }
++    }
++    iters += it;
++    if (!ok && !retry) {   // không hội tụ: chạy lại từ điểm trước với bước giảm chấn (hiếm; không ảnh hưởng đường nhanh)
++      retry = true; alpha = 0.5; mi = 200; it = 0; for (int k = 0; k < NP; ++k) { v[k] = vsv[k]; }
++      goto again;
++    }
++    if (!ok) ++fails;
++    // dòng tại điểm cuối: tuyến tính hoá từ lần eval cuối (sai số bậc hai < tol^2), không eval lại
++    if (!ok) evalAll(v, i, nullptr);
++    for (int l = 0; l < NP - NN; ++l) v[portL[l]] = pL[l] + spKL.dot(l, i);
++    for (int c = 0; c < NI; ++c) xz[NC + NU + c] = i[c];
++    for (int k = 0; k < NO; ++k) y[k] = o0[k] + spO.dot(k, xz);
++    double zn[NC];
++    for (int k = 0; k < NC; ++k) zn[k] = z0[k] + spZ.dot(k, xz);
++    std::memcpy(z, zn, sizeof(zn));
++  }
++  bool prepped_ = false; double vlast_[NP];
++  // trạng thái dùng chung giữa hai biến thể (NN khác nhau) của cùng mạch
++  template <class O> void copyStateFrom(const O& o) { std::memcpy(z, o.z, sizeof(z)); std::memcpy(v, o.v, sizeof(v)); std::memcpy(vm1, o.vm1, sizeof(vm1)); }
++  // đường nhanh (cổng BC trễ 1 mẫu) chỉ hợp lệ khi BC phân cực ngược và đổi chậm giữa hai mẫu (hiệu ứng Early ~ dvbc/VAF)
++  bool lagOk(const double* vOld, double lim, double dLim) const { for (int l = 0; l < NP - NN; ++l) { const int k = portL[l]; if (!(v[k] < lim) || !(std::fabs(v[k] - vOld[k]) < dLim)) return false; } return true; }
++  double maxLagPort() const { double m = -1e30; for (int l = 0; l < NP - NN; ++l) m = std::max(m, v[portL[l]]); return m; }
++};
++}  // namespace dkr
+diff -ruN -x '*.bak' /tmp/v2/tree/DSP/p4b/fa38.h tree/DSP/p4b/fa38.h
+--- /tmp/v2/tree/DSP/p4b/fa38.h	2026-12-15 18:24:37.435663036 +1300
++++ tree/DSP/p4b/fa38.h	2026-12-15 21:11:05.896738727 +1300
+@@ -1,40 +1,50 @@
+-// netlist FA38_R1.net FA38_R1 sha256 5d585125 | DSP 4b FA38 Colour: mô hình vật lý rút gọn (không giải ma trận MNA 16 nút).
+-// Giữ nguyên toàn bộ linh kiện tuyến tính từ net:: (gen/fa38_net.h): HPF vào (C1, C3||C4), vòng hồi tiếp R9||C7 + R8+C5 (bias thump tau63 = 0.49 s),
+-// tầng ra bão hòa rail bất đối xứng (+16 V, AMP nghỉ 8.175 V, kẹp [0.93, 15.674] V), và pad ra hình thang R13/C10/(R14||RL).
++// netlist FA38_R1.net FA38_R1 sha256 5d585125 | DSP 4b FA38 Colour: cùng danh sách phần tử với oracle, rút gọn DK (Schur, dkr.h): chỉ giải Newton trên cổng của 6 BJT + 2 diode. Trị số linh kiện = net:: (gen/fa38_net.h).
++// Hằng ngoài netlist (fixture + card model SPICE mốc spice/models_vendor.lib) khai ở đây, mỗi tên có dòng trong FA38/sync_map.tsv (biểu thức "-").
+ #pragma once
+ #include <cmath>
++#include <cstring>
+ #include "mna.h"
++#include "dkr.h"
+ #include "../gen/fa38_net.h"
+ 
+ namespace fa38 {
+ namespace net = fa38net;
+ 
+ // ---- fixture (FA38/sync_map.tsv)
+-inline constexpr double kRsrc = 0.1;
+-inline constexpr double kRload = 23e3;
+-inline constexpr double kVcc = 16.0;
+-inline constexpr double kRshunt = 1e12;
+-inline constexpr double kLearnAmp = 14.0, kLearnSec = 0.01;
+-// ---- tham số card giữ lại cho sync_map.tsv
++inline constexpr double kRsrc = 0.1;      // trở ra op-amp drive Palette [S] UNVERIFIED
++inline constexpr double kRload = 23e3;    // tải SPICE mốc; trong strip thay bằng Zmod của Palette (15,4k..22,8k)
++inline constexpr double kVcc = 16.0;      // rail +16 V [hãng]
++inline constexpr double kRshunt = 1e12;   // rò mỗi nút (.options rshunt) [S]
++// ---- card BC550C (Cordell 04/2011) — T1, T4
+ inline constexpr double kQ550_IS = 45e-15, kQ550_BF = 689, kQ550_NF = 0.9965, kQ550_VAF = 162, kQ550_IKF = 0.09, kQ550_ISE = 4600e-15, kQ550_NE = 2,
+     kQ550_BR = 12.2, kQ550_NR = 1, kQ550_VAR = 120, kQ550_IKR = 0.34, kQ550_ISC = 0, kQ550_NC = 0.996, kQ550_NK = 0.5,
+     kQ550_CJE = 18.7e-12, kQ550_VJE = 0.75, kQ550_MJE = 0.35, kQ550_CJC = 6.2e-12, kQ550_VJC = 0.4, kQ550_MJC = 0.25;
++// ---- card BC560C (Cordell) dùng cho BC557C — T2, T3 (= SPICE mốc spice/out; card hãng BC857C lệch < 1 dB, DECISIONS)
+ inline constexpr double kQ560_IS = 60e-15, kQ560_BF = 900, kQ560_NF = 1, kQ560_VAF = 160, kQ560_IKF = 0.10, kQ560_ISE = 70e-15, kQ560_NE = 1.42,
+     kQ560_BR = 3, kQ560_NR = 1, kQ560_VAR = 0, kQ560_IKR = 0, kQ560_ISC = 0, kQ560_NC = 2, kQ560_NK = 0.5,
+     kQ560_CJE = 19e-12, kQ560_VJE = 0.75, kQ560_MJE = 0.3, kQ560_CJC = 3.9e-12, kQ560_VJC = 0.75, kQ560_MJC = 0.3;
++// ---- card 2N3019 (Central rev A) — T5
+ inline constexpr double kQ3019_IS = 101e-15, kQ3019_BF = 154, kQ3019_NF = 1, kQ3019_VAF = 161, kQ3019_IKF = 0.5, kQ3019_ISE = 117e-12, kQ3019_NE = 2,
+     kQ3019_BR = 4, kQ3019_NR = 1, kQ3019_VAR = 28, kQ3019_IKR = 1.27, kQ3019_ISC = 0, kQ3019_NC = 2, kQ3019_NK = 0.5,
+     kQ3019_CJE = 62.2e-12, kQ3019_VJE = 1.1, kQ3019_MJE = 0.5, kQ3019_CJC = 26e-12, kQ3019_VJC = 0.3, kQ3019_MJC = 0.3;
++// ---- card 2N2905A (Central rev A) — T6
+ inline constexpr double kQ2905_IS = 15.294e-15, kQ2905_BF = 297.85, kQ2905_NF = 1, kQ2905_VAF = 100, kQ2905_IKF = 1.6607, kQ2905_ISE = 29.577e-15,
+     kQ2905_NE = 1.5507, kQ2905_BR = 476, kQ2905_NR = 1, kQ2905_VAR = 100, kQ2905_IKR = 2.227, kQ2905_ISC = 7.6418e-9, kQ2905_NC = 2.1591,
+     kQ2905_NK = 0.97918, kQ2905_CJE = 33.186e-12, kQ2905_VJE = 0.8716, kQ2905_MJE = 0.40799, kQ2905_CJC = 15.649e-12, kQ2905_VJC = 0.56868,
+     kQ2905_MJC = 0.3619;
++// ---- card 1N4148C (Cordell) — D1, D2 (VJ mặc định SPICE 1 V)
+ inline constexpr double kD4148_IS = 5e-9, kD4148_N = 1.9, kD4148_RS = 1.0, kD4148_CJO = 4e-12, kD4148_M = 0.4, kD4148_VJ = 1.0;
+ 
++inline mna::BjtCard cardBC550C() { return {kQ550_IS, kQ550_BF, kQ550_NF, kQ550_VAF, kQ550_IKF, kQ550_ISE, kQ550_NE, kQ550_BR, kQ550_NR, kQ550_VAR, kQ550_IKR, kQ550_ISC, kQ550_NC, kQ550_NK, kQ550_CJE, kQ550_VJE, kQ550_MJE, kQ550_CJC, kQ550_VJC, kQ550_MJC}; }
++inline mna::BjtCard cardBC557C() { return {kQ560_IS, kQ560_BF, kQ560_NF, kQ560_VAF, kQ560_IKF, kQ560_ISE, kQ560_NE, kQ560_BR, kQ560_NR, kQ560_VAR, kQ560_IKR, kQ560_ISC, kQ560_NC, kQ560_NK, kQ560_CJE, kQ560_VJE, kQ560_MJE, kQ560_CJC, kQ560_VJC, kQ560_MJC}; }
++inline mna::BjtCard card2N3019() { return {kQ3019_IS, kQ3019_BF, kQ3019_NF, kQ3019_VAF, kQ3019_IKF, kQ3019_ISE, kQ3019_NE, kQ3019_BR, kQ3019_NR, kQ3019_VAR, kQ3019_IKR, kQ3019_ISC, kQ3019_NC, kQ3019_NK, kQ3019_CJE, kQ3019_VJE, kQ3019_MJE, kQ3019_CJC, kQ3019_VJC, kQ3019_MJC}; }
++inline mna::BjtCard card2N2905A() { return {kQ2905_IS, kQ2905_BF, kQ2905_NF, kQ2905_VAF, kQ2905_IKF, kQ2905_ISE, kQ2905_NE, kQ2905_BR, kQ2905_NR, kQ2905_VAR, kQ2905_IKR, kQ2905_ISC, kQ2905_NC, kQ2905_NK, kQ2905_CJE, kQ2905_VJE, kQ2905_MJE, kQ2905_CJC, kQ2905_VJC, kQ2905_MJC}; }
++inline mna::DiodeCard card1N4148() { return {kD4148_IS, kD4148_N, kD4148_RS, kD4148_CJO, kD4148_M, kD4148_VJ}; }
++
+ struct Fa38 {
+   struct Stats {
+-    int fails_ = 0; long iters_ = 0;
+-    int failCount() const { return fails_; }
++    long fails_ = 0, iters_ = 0;
++    int failCount() const { return (int)fails_; }
+     long iters() const { return iters_; }
+     long fallbacks() const { return 0; }
+     long luFlops() const { return 0; }
+@@ -42,122 +52,133 @@
+     long subSteps() const { return 0; }
+     void clearCounters() { fails_ = 0; iters_ = 0; }
+   };
+-  Stats c; mna::Opt opt;
+-  bool dcOk = true;
+-
+-  void build(double fs, double rload = kRload) {
+-    fs_ = fs;
+-    // 1. Input HPF poles: C1 into (R1 || R5), and C3||C4 into (R3 || R7)
+-    const double rIn1 = (net::R1 * net::R5) / (net::R1 + net::R5);
+-    const double c34 = (net::C3 * net::C4) / (net::C3 + net::C4);
+-    const double rIn2 = (net::R3 * net::R7) / (net::R3 + net::R7);
+-    const double a1 = 2.0 * rIn1 * net::C1 * fs_;
+-    hp1B_ = a1 / (a1 + 1.0); hp1A_ = (a1 - 1.0) / (a1 + 1.0);
+-    const double a2 = 2.0 * rIn2 * c34 * fs_;
+-    hp2B_ = a2 / (a2 + 1.0); hp2A_ = (a2 - 1.0) / (a2 + 1.0);
+-
+-    // 2. Feedback network R9 || C7 (AMP <-> FB) and R8 + C5 (FB <-> GND)
+-    gC5_ = 2.0 * net::C5 * fs_;
+-    gC7_ = 2.0 * net::C7 * fs_;
+-    g8eff_ = gC5_ / (1.0 + gC5_ * net::R8);
+-    g9eff_ = (1.0 / net::R9) + gC7_;
+-    invGfb_ = 1.0 / (g8eff_ + g9eff_);
+-    fbAlpha_ = g9eff_ * invGfb_;
+-
+-    // 3. Open-loop gain & exact asymmetric rail limits measured from FA38 Oracle (DC AMP = 8.1754 V, rails [0.930, 15.674] V)
+-    gBuf_ = 0.9990;
+-    vLo_ = -7.245;
+-    vHi_ = +7.499;
+-    vMid_ = 0.5 * (vHi_ + vLo_);
+-    vHalf_ = 0.5 * (vHi_ - vLo_);
+-    invVHalf_ = 1.0 / vHalf_;
+-    aOl_ = 2500.0;
+-    linDenInv_ = 1.0 / (1.0 + aOl_ * fbAlpha_);
+-
+-    // 4. Output pad R13 + C10 + (R14 || RL)
+-    gC10_ = 2.0 * net::C10 * fs_;
+-    setLoad(rload);
+-    dcOk = true;
+-    reset(); c.clearCounters();
++  Stats c; mna::Opt opt; bool dcOk = false;
++#ifndef FA_DROPJ
++#define FA_DROPJ 1
++#endif
++#ifndef FA_TOL
++#define FA_TOL 1e-5
++#endif
++#ifndef FA_VTH
++#define FA_VTH 2.5
++#endif
++#ifndef FA_QUIET
++#define FA_QUIET 4800
++#endif
++#ifndef FA_HOLD
++#define FA_HOLD 16
++#endif
++#ifndef FA_MAXIT
++#define FA_MAXIT 12
++#endif
++#ifndef FA_NC
++#define FA_NC 9
++#endif
++  using Red = dkr::RedT<FA_NC, 14, 14, 1, 1, 8, 14>; using RedF = dkr::RedT<FA_NC, 14, 14, 1, 1, 8, 8>;   // Red: Newton đủ 14 cổng (an toàn); RedF: 6 cổng BC của BJT trễ 1 mẫu (nhanh)
++  // mô hình tuyến tính hoá quanh điểm DC (chính các ma trận rút gọn, thiết bị thay bằng Jacobian tại DC): không Newton, dùng khi tín hiệu nhỏ
++  struct Lin { double Az[FA_NC][FA_NC], Au[FA_NC], a0[FA_NC], Yz[FA_NC], Yu, y0; double Iz[14][FA_NC], Iu[14], I0[14]; bool ok = false; } L_;
++  int holdSlow_ = 0; bool linMode = true; double linVth = FA_VTH; int quiet_ = 0; long nLin = 0;
++  Red R_; RedF F_; static inline double kBcLim = -0.4, kBcD = 0.3; long nSlow = 0;
++  double rl0_ = kRload, corr_ = 1.0;
++  // pad ra R13 - C10 - (R14 || RL): RL chỉ đổi hệ số phẳng của pad (R14||RL biến thiên < 1,5 % với RL 15..23 kΩ)
++  static double padGain(double rl) { const double z = net::R14 * rl / (net::R14 + rl); return z / (net::R13 + z); }
++
++  template <class RR> bool buildNet(RR& R_, double fs, double rload) {
++    using namespace dkr;
++    Net n; n.dropJcaps = (FA_DROPJ != 0);
++    const int VP = n.fixedNode(kVcc), G0 = GND;
++    const int IN = n.node(), B1 = n.node(), N1 = n.node(), E1 = n.node(), C34 = n.node(), B3 = n.node(), N3 = n.node(), FB = n.node();
++    const int AMP = n.node(), FBC = n.node(), VAS = n.node(), BS = n.node(), B5 = n.node(), DM = n.node(), D1K = n.node(), E5 = n.node(), E6 = n.node();
++    const int C10P = n.node(), OUT = n.node();
++    n.C(IN, B1, net::C1); n.R(VP, B1, net::R5); n.R(B1, G0, net::R1);
++    n.Q(N1, B1, E1, cardBC550C(), +1);
++    n.R(VP, N1, net::R6); n.C(VP, N1, net::C2);
++    n.Q(E1, N1, VP, cardBC557C(), -1);
++    n.R(E1, G0, net::R2);
++    n.C(E1, C34, net::C3); n.C(C34, B3, net::C4);
++    n.R(VP, B3, net::R7); n.R(B3, G0, net::R3);
++    n.Q(N3, B3, FB, cardBC557C(), -1);
++    n.R(N3, G0, net::R4); n.R(FB, AMP, net::R9); n.C(FB, AMP, net::C7); n.R(FB, FBC, net::R8); n.C(FBC, G0, net::C5);
++    n.Q(VAS, N3, G0, cardBC550C(), +1);
++    n.C(N3, VAS, net::C8);
++    n.R(VP, BS, net::R11); n.C(BS, AMP, net::C6); n.R(BS, B5, net::R10);
++    n.D(B5, DM, card1N4148()); n.D(DM, D1K, card1N4148());
++    n.R(D1K, VAS, net::R12);
++    n.Q(VP, B5, E5, card2N3019(), +1); n.R(E5, AMP, net::R16);
++    n.Q(G0, VAS, E6, card2N2905A(), -1); n.R(E6, AMP, net::R15);
++    n.R(AMP, C10P, net::R13); n.C(C10P, OUT, net::C10); n.R(OUT, G0, net::R14);
++    n.R(OUT, G0, rload);
++    n.input(IN, kRsrc);
++    std::vector<double> vd; if (!n.dc(vd, {0.0})) return false;
++    return R_.build(n, 1.0 / fs, vd, {OUT});
+   }
+-
+-  void setLoad(double r) {
+-    rPar_ = (net::R14 * r) / (net::R14 + r);
+-    rTot_ = net::R13 + rPar_;
+-    invOutDen_ = 1.0 / (1.0 + gC10_ * rTot_);
++  void buildLin() {   // i = A [z;u;1] từ (I - J Ki) i = i0 + J (P - vp0); sau đó gộp vào Z và O
++    constexpr int NC = FA_NC, NP = 14, NI = 14;
++    R_.reset(); double vp0[NP], i0[NI], jac[8][4]; for (int k = 0; k < NP; ++k) vp0[k] = R_.vdc[k];
++    R_.evalAll(vp0, i0, jac);
++    double J[NI][NP] = {};
++    for (int d = 0; d < 8; ++d) { const auto& dv = R_.dev[d];
++      if (dv.type == 0) { J[dv.ik][dv.pk] = jac[d][0]; J[dv.ik][dv.pk + 1] = jac[d][1]; J[dv.ik + 1][dv.pk] = jac[d][2]; J[dv.ik + 1][dv.pk + 1] = jac[d][3]; }
++      else J[dv.ik][dv.pk] = jac[d][0]; }
++    // M = I - J Ki ; rhs = i0 + J (P - vp0), P = p0 + Pz z + Pu u  =>  i = M^-1 (c0 + Cz z + Cu u)
++    double M[NI][NI], inv[NI][NI];
++    for (int a = 0; a < NI; ++a) for (int b = 0; b < NI; ++b) { double t = 0; for (int k = 0; k < NP; ++k) t += J[a][k] * R_.Ki[k][b]; M[a][b] = (a == b ? 1.0 : 0.0) - t; inv[a][b] = (a == b); }
++    for (int k = 0; k < NI; ++k) { int pr = k; for (int r = k + 1; r < NI; ++r) if (std::fabs(M[r][k]) > std::fabs(M[pr][k])) pr = r;
++      if (std::fabs(M[pr][k]) < 1e-300) { L_.ok = false; return; }
++      for (int c = 0; c < NI; ++c) { std::swap(M[k][c], M[pr][c]); std::swap(inv[k][c], inv[pr][c]); }
++      const double iv = 1.0 / M[k][k]; for (int c = 0; c < NI; ++c) { M[k][c] *= iv; inv[k][c] *= iv; }
++      for (int r = 0; r < NI; ++r) if (r != k) { const double f = M[r][k]; if (f != 0.0) for (int c = 0; c < NI; ++c) { M[r][c] -= f * M[k][c]; inv[r][c] -= f * inv[k][c]; } } }
++    double c0[NI], Cz[NI][NC], Cu[NI];
++    for (int a = 0; a < NI; ++a) { double s0 = i0[a]; for (int k = 0; k < NP; ++k) s0 += J[a][k] * (R_.p0[k] - vp0[k]); c0[a] = s0;
++      for (int c = 0; c < NC; ++c) { double t = 0; for (int k = 0; k < NP; ++k) t += J[a][k] * R_.Pz[k][c]; Cz[a][c] = t; }
++      double t = 0; for (int k = 0; k < NP; ++k) t += J[a][k] * R_.Pu[k][0]; Cu[a] = t; }
++    double Iz[NI][NC], Iu[NI], I0[NI];
++    for (int a = 0; a < NI; ++a) { I0[a] = 0; Iu[a] = 0; for (int c = 0; c < NC; ++c) Iz[a][c] = 0;
++      for (int b = 0; b < NI; ++b) { I0[a] += inv[a][b] * c0[b]; Iu[a] += inv[a][b] * Cu[b]; for (int c = 0; c < NC; ++c) Iz[a][c] += inv[a][b] * Cz[b][c]; } }
++    for (int a = 0; a < NI; ++a) { L_.I0[a] = I0[a]; L_.Iu[a] = Iu[a]; for (int c = 0; c < NC; ++c) L_.Iz[a][c] = Iz[a][c]; }
++    for (int k = 0; k < NC; ++k) { double t0 = R_.z0[k], tu = R_.Zu[k][0]; for (int a = 0; a < NI; ++a) { t0 += R_.Zi[k][a] * I0[a]; tu += R_.Zi[k][a] * Iu[a]; }
++      L_.a0[k] = t0; L_.Au[k] = tu; for (int c = 0; c < NC; ++c) { double t = R_.Zz[k][c]; for (int a = 0; a < NI; ++a) t += R_.Zi[k][a] * Iz[a][c]; L_.Az[k][c] = t; } }
++    { double t0 = R_.o0[0], tu = R_.Ou[0][0]; for (int a = 0; a < NI; ++a) { t0 += R_.Oi[0][a] * I0[a]; tu += R_.Oi[0][a] * Iu[a]; }
++      L_.y0 = t0; L_.Yu = tu; for (int c = 0; c < NC; ++c) { double t = R_.Oz[0][c]; for (int a = 0; a < NI; ++a) t += R_.Oi[0][a] * Iz[a][c]; L_.Yz[c] = t; } }
++    L_.ok = true;
+   }
+-
+-  void reset() {
+-    hp1X_ = hp1Y_ = hp2X_ = hp2Y_ = 0.0;
+-    vc5_ = ic5_ = vc7_ = ic7_ = 0.0;
+-    vc10_ = ic10_ = 0.0;
++  // chuyển lin -> DK: dựng lại cổng/dòng nhất quán từ z, u (nghiệm tuyến tính) để Newton khởi động tại điểm đúng
++  void toDk(double u) {
++    constexpr int NC = FA_NC; double* z = R_.z;
++    // i_lin = I0 + Iz z + Iu u (dòng của mô hình tuyến tính) -> v = p0 + Pz z + Pu u + Ki i_lin: điểm khởi động nhất quán cho Newton
++    double il[14]; for (int a = 0; a < 14; ++a) { double s = L_.I0[a] + L_.Iu[a] * u; for (int c = 0; c < NC; ++c) s += L_.Iz[a][c] * z[c]; il[a] = s; }
++    for (int k = 0; k < 14; ++k) { double s = R_.p0[k] + R_.Pu[k][0] * u; for (int c = 0; c < NC; ++c) s += R_.Pz[k][c] * z[c]; for (int a = 0; a < 14; ++a) s += R_.Ki[k][a] * il[a]; R_.v[k] = s; R_.vm1[k] = s; }
++    F_.copyStateFrom(R_);
+   }
+-
++  void build(double fs, double rload = kRload) {
++    rl0_ = rload; corr_ = 1.0; dcOk = buildNet(R_, fs, rload) && buildNet(F_, fs, rload); R_.tol = FA_TOL; F_.tol = FA_TOL; R_.maxIt = FA_MAXIT; if (dcOk) { buildLin(); reset(); }
++  }
++  void setLoad(double r) { corr_ = padGain(r) / padGain(rl0_); }
++  void reset() { R_.reset(); F_.reset(); linMode = true; quiet_ = 0; holdSlow_ = 0; }
+   inline double proc(double vin) {
+-    // 1. Input HPF (C1 + CFP + C3||C4)
+-    const double y1 = hp1B_ * (vin - hp1X_) + hp1A_ * hp1Y_;
+-    hp1X_ = vin; hp1Y_ = y1;
+-    const double y2 = hp2B_ * (y1 - hp2X_) + hp2A_ * hp2Y_;
+-    hp2X_ = y1; hp2Y_ = y2;
+-    const double xb = gBuf_ * y2;
+-
+-    // 2. Feedback network history: v_fb = fbAlpha * v_amp + fbBeta
+-    const double i8Hist = g8eff_ * (vc5_ + ic5_ / gC5_);
+-    const double i9Hist = gC7_ * vc7_ + ic7_;
+-    const double fbBeta = (i8Hist + i9Hist) * invGfb_;
+-
+-    // 3. Solve closed-loop nonlinear feedback: v_amp = vMid + vHalf * tanh((aOl * (xb - fbAlpha*v_amp - fbBeta) - vMid) / vHalf)
+-    // Monotonic scalar equation f(va) = va - (vMid + vHalf*tanh(u)) = 0, df/dva >= 1
+-    const double vLin = aOl_ * (xb - fbBeta) * linDenInv_;
+-    double va = vLin;
+-    if (std::fabs(vLin - vMid_) > 0.90 * vHalf_) {
+-      // Safe initial guess inside (vLo, vHi) so tanh(u) stays responsive
+-      const double lo = vLo_ + 1e-4, hi = vHi_ - 1e-4;
+-      va = vLin > hi ? hi : (vLin < lo ? lo : vLin);
+-      int it = 0;
+-      for (; it < 16; ++it) {
+-        const double u = (aOl_ * (xb - fbAlpha_ * va - fbBeta) - vMid_) * invVHalf_;
+-        const double t = std::tanh(u);
+-        const double f = va - (vMid_ + vHalf_ * t);
+-        const double df = 1.0 + aOl_ * fbAlpha_ * (1.0 - t * t);
+-        double dv = f / df;
+-        // Clamp step to keep Newton strictly within rail bracket
+-        if (dv > 0.5 * vHalf_) dv = 0.5 * vHalf_;
+-        else if (dv < -0.5 * vHalf_) dv = -0.5 * vHalf_;
+-        va -= dv;
+-        if (std::fabs(dv) < 1e-6) { ++it; break; }
++    double y;
++    if (linMode) {
++      if (std::fabs(vin) < linVth) {   // vùng tuyến tính: một phép nhân ma trận 9x9, không Newton
++        double* z = R_.z; double zn[FA_NC]; y = L_.y0 + L_.Yu * vin;
++        for (int c = 0; c < FA_NC; ++c) y += L_.Yz[c] * z[c];
++        for (int k = 0; k < FA_NC; ++k) { double s = L_.a0[k] + L_.Au[k] * vin; for (int c = 0; c < FA_NC; ++c) s += L_.Az[k][c] * z[c]; zn[k] = s; }
++        std::memcpy(z, zn, sizeof zn); ++nLin; return y * corr_;
+       }
+-      c.iters_ += it;
++      linMode = false; toDk(vin);   // z liên tục: R_.z là trạng thái dùng chung
++    } else if (std::fabs(vin) < 0.7 * linVth) { if (++quiet_ >= FA_QUIET) { linMode = true; quiet_ = 0; std::memcpy(R_.z, F_.z, sizeof(double) * FA_NC); return proc(vin); } } else quiet_ = 0;
++    // đường nhanh; nếu cổng BC tiến gần phân cực thuận (hoặc không hợp lệ) thì làm lại mẫu bằng Newton đủ 14 cổng
++    if (holdSlow_ > 0) {   // đang bão hoà (BC thuận): bỏ qua đường nhanh, giải thẳng 14 cổng
++      --holdSlow_; R_.step(&vin, &y); F_.copyStateFrom(R_); ++nSlow;
+     } else {
+-      c.iters_ += 1;
++      double zs[FA_NC], vs[14], vms[14]; std::memcpy(zs, F_.z, sizeof zs); std::memcpy(vs, F_.v, sizeof vs); std::memcpy(vms, F_.vm1, sizeof vms);
++      F_.maxIt = 6; F_.step(&vin, &y);
++      if (!F_.lagOk(vs, kBcLim, kBcD) || !std::isfinite(y)) {
++        ++nSlow; holdSlow_ = FA_HOLD; std::memcpy(F_.z, zs, sizeof zs); std::memcpy(F_.v, vs, sizeof vs); std::memcpy(F_.vm1, vms, sizeof vms);
++        R_.copyStateFrom(F_); R_.step(&vin, &y); F_.copyStateFrom(R_);
++      }
+     }
+-
+-    // Update C5 and C7 trapezoidal states
+-    const double vfb = fbAlpha_ * va + fbBeta;
+-    const double i8 = g8eff_ * vfb - i8Hist;
+-    const double vc5n = vfb - net::R8 * i8;
+-    ic5_ = gC5_ * (vc5n - vc5_) - ic5_;
+-    vc5_ = vc5n;
+-
+-    const double vc7n = vfb - va;
+-    ic7_ = gC7_ * (vc7n - vc7_) - ic7_;
+-    vc7_ = vc7n;
+-
+-    // 4. Exact output pad R13 + C10 + (R14 || RL)
+-    const double iOut = (gC10_ * (va - vc10_) - ic10_) * invOutDen_;
+-    const double vc10n = va - rTot_ * iOut;
+-    ic10_ = gC10_ * (vc10n - vc10_) - ic10_;
+-    vc10_ = vc10n;
+-    return rPar_ * iOut;
++    c.iters_ = R_.iters + F_.iters; c.fails_ = R_.fails + F_.fails;
++    return y * corr_;
+   }
+-
+- private:
+-  double fs_ = 192000.0;
+-  double hp1B_ = 1.0, hp1A_ = 0.0, hp2B_ = 1.0, hp2A_ = 0.0;
+-  double hp1X_ = 0.0, hp1Y_ = 0.0, hp2X_ = 0.0, hp2Y_ = 0.0;
+-  double gC5_ = 0.0, gC7_ = 0.0, g8eff_ = 0.0, g9eff_ = 0.0, invGfb_ = 0.0, fbAlpha_ = 0.5;
+-  double gBuf_ = 1.0, vLo_ = -7.245, vHi_ = 7.499, vMid_ = 0.127, vHalf_ = 7.372, invVHalf_ = 0.1356, aOl_ = 2500.0, linDenInv_ = 1.0;
+-  double vc5_ = 0.0, ic5_ = 0.0, vc7_ = 0.0, ic7_ = 0.0;
+-  double gC10_ = 0.0, rPar_ = 600.0, rTot_ = 1220.0, invOutDen_ = 1.0, vc10_ = 0.0, ic10_ = 0.0;
+ };
+ }  // namespace fa38
+diff -ruN -x '*.bak' /tmp/v2/tree/DSP/p4b/toneloc.h tree/DSP/p4b/toneloc.h
+--- /tmp/v2/tree/DSP/p4b/toneloc.h	2026-12-15 18:24:37.435888485 +1300
++++ tree/DSP/p4b/toneloc.h	2026-12-15 20:31:40.494608120 +1300
+@@ -1,8 +1,7 @@
+-// netlist TL_R4.net TL_R4 sha256 1892b2b6 | DSP 4b Toneloc Colour: mô hình vật lý rút gọn (không giải ma trận MNA 20 nút).
+-// Giữ chính xác: Thevenin pad vào + C_IN + JFET Q9 (2N5458 Shichman-Hodges giải nghiệm bậc 2 đóng — giữ nguyên H2 -21..-40 dBc & nút bật/tắt tlFit),
+-// buffer Q1/Q2 + C_O, lọc tuyến tính IC1.A (LPF 17.5 kHz), sidechain HPF (C_D, C_45) + tách pha Q4/Q5 + nắn toàn sóng PNP Q6/Q7 -> R_REL||C_REL(+C_SLO) -> R_G/C_gate.
++// netlist TL_R4.net TL_R4 sha256 1892b2b6 | DSP 4b Toneloc Colour: DK rút gọn cổng phi tuyến (dkr.h) từ chính phần tử netlist: tầng audio (JFET Q9 + Q1/Q2 tuyến tính hoá) -> sidechain (IC1.A bilinear -> Q4/Q5/Q6/Q7 Newton) -> CTL.
+ #pragma once
+ #include <cmath>
++#include "dkr.h"
+ #include "mna.h"
+ #include "../gen/tl_net.h"
+ 
+@@ -19,192 +18,136 @@
+ inline constexpr double kAol = 1e5;
+ inline constexpr double kVsat = 14.0;
+ inline constexpr double kTlIoGainDb = 15.2;
+-// ---- card constants retained for sync_map.tsv
++// ---- card 2N5088 (Central rev A) — Q1 Q2 Q4 Q5
+ inline constexpr double kQ5088_IS = 38.116e-15, kQ5088_BF = 599.06, kQ5088_NF = 1, kQ5088_VAF = 100, kQ5088_IKF = 0.76234, kQ5088_ISE = 38.128e-15,
+     kQ5088_NE = 1.9979, kQ5088_BR = 10.364, kQ5088_NR = 1, kQ5088_VAR = 100, kQ5088_IKR = 1.581, kQ5088_ISC = 803.76e-15, kQ5088_NC = 1.5928,
+     kQ5088_NK = 1.2265, kQ5088_CJE = 11.658e-12, kQ5088_VJE = 1.2545, kQ5088_MJE = 0.46406, kQ5088_CJC = 5.3208e-12, kQ5088_VJC = 0.42236,
+     kQ5088_MJC = 0.29245;
++// ---- card TIS93 -> PN2907A (Central rev A; Toneloc BOM dùng PN2907A) — Q6 Q7
+ inline constexpr double kQ2907_IS = 15.294e-15, kQ2907_BF = 297.85, kQ2907_NF = 1, kQ2907_VAF = 100, kQ2907_IKF = 1.6607, kQ2907_ISE = 29.577e-15,
+     kQ2907_NE = 1.5507, kQ2907_BR = 476, kQ2907_NR = 1, kQ2907_VAR = 100, kQ2907_IKR = 2.227, kQ2907_ISC = 7.6418e-9, kQ2907_NC = 2.1591,
+     kQ2907_NK = 0.97918, kQ2907_CJE = 33.186e-12, kQ2907_VJE = 0.8716, kQ2907_MJE = 0.40799, kQ2907_CJC = 15.649e-12, kQ2907_VJC = 0.56868,
+     kQ2907_MJC = 0.3619;
++// ---- 2N5458 PROXY + FIT Block 1 (spice/models_m62v_fit.lib): G1 UNVERIFIED
+ inline constexpr double kJ5458_VTO = -4.1, kJ5458_BETA = 3.569e-4, kJ5458_LAMBDA = 883.30e-6, kJ5458_IS = 783.14e-18, kJ5458_RD = 1.0,
+     kJ5458_RS = 1.0, kJ5458_CGS = 4.5e-12, kJ5458_CGD = 3.0e-12, kJ5458_PB = 0.5;
+ inline constexpr double kJ5458typ_VTO = -4.282, kJ5458typ_BETA = 3.272e-4;
+ 
++inline mna::BjtCard card2N5088() { return {kQ5088_IS, kQ5088_BF, kQ5088_NF, kQ5088_VAF, kQ5088_IKF, kQ5088_ISE, kQ5088_NE, kQ5088_BR, kQ5088_NR, kQ5088_VAR, kQ5088_IKR, kQ5088_ISC, kQ5088_NC, kQ5088_NK, kQ5088_CJE, kQ5088_VJE, kQ5088_MJE, kQ5088_CJC, kQ5088_VJC, kQ5088_MJC}; }
++inline mna::BjtCard cardTIS93() { return {kQ2907_IS, kQ2907_BF, kQ2907_NF, kQ2907_VAF, kQ2907_IKF, kQ2907_ISE, kQ2907_NE, kQ2907_BR, kQ2907_NR, kQ2907_VAR, kQ2907_IKR, kQ2907_ISC, kQ2907_NC, kQ2907_NK, kQ2907_CJE, kQ2907_VJE, kQ2907_MJE, kQ2907_CJC, kQ2907_VJC, kQ2907_MJC}; }
++inline mna::JfetCard card2N5458(bool fit) {
++  return {fit ? kJ5458_VTO : kJ5458typ_VTO, fit ? kJ5458_BETA : kJ5458typ_BETA, kJ5458_LAMBDA, kJ5458_IS, kJ5458_RD, kJ5458_RS, kJ5458_CGS, kJ5458_CGD, kJ5458_PB};
++}
++
++
+ struct Toneloc {
+   struct Stats {
+-    int fails_ = 0; long iters_ = 0;
+-    int failCount() const { return fails_; }
++    long iters_ = 0, fails_ = 0;
++    int failCount() const { return (int)fails_; }
+     long iters() const { return iters_; }
+     long fallbacks() const { return 0; }
+     long luFlops() const { return 0; }
+     int weakPivots() const { return 0; }
+     long subSteps() const { return 0; }
+-    void clearCounters() { fails_ = 0; iters_ = 0; }
++    void clearCounters() { iters_ = 0; fails_ = 0; }
+   };
+   Stats c; mna::Opt opt;
+-  bool dcOk = true, sloOn = false;
++  bool dcOk = false, sloOn = false, fit = true;
+   double gio = 1.0, padScale = 1.0;
+ 
+-  void build(double fs, bool fit = true, bool ioGain = true) {
+-    fs_ = fs;
+-    dt_ = 1.0 / fs_;
+-    gio = ioGain ? std::pow(10.0, kTlIoGainDb / 20.0) : 1.0;
++  // tầng audio: Norton vào tại NA (u0 = vin·padScale), CTL tại G9 qua R_G (u1); ra DS
++  using RedA = dkr::RedT<12, 2, 1, 2, 1, 1>;
++  // sidechain: tụ tiếp giáp pF của Q4..Q7 bỏ (cực điểm > 2 MHz ≫ 96 kHz; null vs Oracle không đổi: −45,6 vs −44,6 dB); giữ C_D, C_45, C_56, C_57, C_REL, C_SLO
++  static constexpr bool dropJB = true; using RedB = dkr::RedT<6, 8, 8, 1, 1, 4, 8>; using RedB4 = dkr::RedT<6, 8, 8, 1, 1, 4, 4>;   // B8: Newton đủ 8 cổng (an toàn); B4: BC trễ 1 mẫu (nhanh, chỉ đúng khi BC phân cực ngược)
++  static bool buildA(RedA& r, double h, bool fitOn, double ctlDc, double rThIn, double* dsDc) {
++    using namespace dkr;
++    Net n; const int AP = n.fixedNode(kVa), G0 = GND;
++    const int BP = n.node(), NA = n.node(), IN2 = n.node(), G9 = n.node(), S = n.node(), NC1 = n.node(), B1 = n.node(), B2 = n.node(), OUT1 = n.node(), DS = n.node();
++    n.R(AP, BP, net::R_AB); n.C(BP, G0, net::C_B);
++    n.C(NA, IN2, net::C_IN);
++    n.J(IN2, G9, S, card2N5458(fitOn));
++    n.R(IN2, S, net::R_DS);
++    n.R(BP, S, net::R_SB); n.R(S, G0, net::R_SG); n.C(S, G0, net::C_S);
++    n.C(IN2, B1, net::C_C1); n.R(BP, NC1, net::R_CC); n.R(NC1, B1, net::R_B1);
++    n.Q(NC1, B1, B2, card2N5088(), +1, true); n.Q(NC1, B2, OUT1, card2N5088(), +1, true);
++    n.R(B2, OUT1, net::R_BE2); n.R(OUT1, B1, net::R_FB); n.C(OUT1, B1, net::C_FB); n.R(OUT1, G0, net::R_E2); n.C(OUT1, DS, net::C_O);
++    n.R(DS, G0, net::R_SCS + net::R_SCG);
++    n.input(NA, rThIn); n.input(G9, net::R_G);
++    std::vector<double> vd; if (!n.dc(vd, {0.0, ctlDc})) return false;
++    if (dsDc) *dsDc = vd[(size_t)DS];
++    return r.build(n, h, vd, {DS});
++  }
++  // sidechain: Norton tại N3 qua R_D (u0 = ra IC1.A); ra CTL; slo = C_SLO nối đất
++  template <class R> static bool buildB(R& r, double h, bool slo, double* ctlDc, int* sloIdx) {
++    using namespace dkr;
++    Net n; n.dropJcaps = dropJB; const int AP = n.fixedNode(kVa), G0 = GND;
++    const int N3 = n.node(), B4 = n.node(), C4 = n.node(), E4 = n.node(), B5 = n.node(), C5 = n.node(), E5 = n.node(), B6 = n.node(), E6 = n.node(), B7 = n.node(), E7 = n.node(), CTL = n.node();
++    n.C(B4, N3, net::C_D); n.R(AP, C4, net::R_C4); n.R(C4, B4, net::R_CB4); n.R(B4, E4, net::R_BE4); n.R(E4, G0, net::R_E4); n.Q(C4, B4, E4, card2N5088(), +1);
++    n.C(C4, B5, net::C_45); n.R(AP, B5, net::R_B5A); n.R(B5, G0, net::R_B5B); n.R(AP, C5, net::R_C5); n.R(E5, G0, net::R_E5); n.Q(C5, B5, E5, card2N5088(), +1);
++    n.C(B6, C5, net::C_56); n.R(AP, B6, net::R_B6); n.R(AP, E6, net::R_E6); n.Q(CTL, B6, E6, cardTIS93(), -1);
++    n.C(B7, E5, net::C_57); n.R(AP, B7, net::R_B7); n.R(AP, E7, net::R_E7); n.Q(CTL, B7, E7, cardTIS93(), -1);
++    n.R(CTL, G0, net::R_REL); n.C(CTL, G0, net::C_REL);
++    n.C(CTL, G0, slo ? net::C_SLO : 1e-18); if (sloIdx) *sloIdx = (int)n.C_.size() - 1;
++    n.input(N3, net::R_D);
++    std::vector<double> vd; if (!n.dc(vd, {0.0})) return false;
++    if (ctlDc) *ctlDc = vd[(size_t)CTL];
++    return r.build(n, h, vd, {CTL});
++  }
+ 
+-    // 1. Exact Thevenin input pad + C_IN (0.1u) into JFET Q9 || R_DS (330k) || Q1/Q2 input Z
++  static bool buildBf(RedB4& r, double h, bool slo) { return buildB(r, h, slo, nullptr, nullptr); }
++  void build(double fs, bool fitOn = true, bool ioGain = true) {
++    gio = ioGain ? std::pow(10.0, kTlIoGainDb / 20.0) : 1.0; fit = fitOn;
++    const double h = 1.0 / fs; hStep_ = h; const double hB = h * kB;
++    scPad_ = net::R_SCG / (net::R_SCS + net::R_SCG); scG_ = net::R_NF / net::R_NG;
++    const double a = 2.0 * net::R_NF * net::C_NF * fs; scA0_ = 1.0 / (a + 1.0); scB1_ = (a - 1.0) / (a + 1.0);
+     const double rSrcPad = kRsrc + net::R_PADS;
+     padScale = net::R_PADG / (rSrcPad + net::R_PADG);
+-    rThIn_ = net::R_IN + (rSrcPad * net::R_PADG) / (rSrcPad + net::R_PADG);
+-    gCin_ = 2.0 * net::C_IN * fs_;
+-    invInDen_ = 1.0 / (1.0 + gCin_ * rThIn_);
+-    gInEff_ = gCin_ * invInDen_;
+-    // Linear shunt at IN2: R_DS || Q1/Q2 input (~350k) -> gives exact +0.11 dB under-threshold unity with gio=+15.2 dB
+-    gShunt_ = 1.0 / net::R_DS;
+-    gLin_ = gInEff_ + gShunt_;
+-    gQ12_ = 0.970;
+-
+-    // 2. Output coupling C_O (4.7u) into R_SCS + R_SCG (28.6k)
+-    const double rOutLoad = net::R_SCS + net::R_SCG;
+-    const double aOut = 2.0 * rOutLoad * net::C_O * fs_;
+-    hpOutB_ = aOut / (aOut + 1.0); hpOutA_ = (aOut - 1.0) / (aOut + 1.0);
+-
+-    // 3. Linear IC1.A shelving LPF (17.5 kHz)
+-    scPad_ = net::R_SCG / (net::R_SCS + net::R_SCG);
+-    scG_ = net::R_NF / net::R_NG;
+-    const double aSc = 2.0 * net::R_NF * net::C_NF * fs_;
+-    scA0_ = 1.0 / (aSc + 1.0);
+-    scB1_ = (aSc - 1.0) / (aSc + 1.0);
+-
+-    // 4. Sidechain HPF (C_D = 4.7u into R_D + R_in_Q4 ~ 18k) + Q4/Q5 voltage gain into Q6/Q7 PNP full-wave detector
+-    const double aCd = 2.0 * 18000.0 * net::C_D * fs_;
+-    hpScB_ = aCd / (aCd + 1.0); hpScA_ = (aCd - 1.0) / (aCd + 1.0);
+-    // Q4*Q5 linear gain driving Q6/Q7 bases (calibrated to TL_R4 Oracle brick-wall -20.25 dBV @ -10 dBV in)
+-    gScAmp_ = 21.8;
+-    // PNP Q6/Q7 detector effective series resistance (R_E6=39 + R_C5/BF ~ 72 ohm)
+-    rDetEff_ = net::R_E6 + net::R_C5 / kQ2907_BF;
+-    invRRel_ = 1.0 / net::R_REL;
+-    // DC bias at JFET Source S = 9.87 V (H3a +16 V rail, DECISIONS Block 2)
+-    vSrcDc_ = 10.44;
+-    // Gate RC filter: R_G (1M) into CGS + CGD (7.5 pF), tau = 7.5 us
+-    const double tauG = net::R_G * (kJ5458_CGS + kJ5458_CGD);
+-    gAlpha_ = 1.0 - std::exp(-dt_ / tauG);
+-
+-    setFit(fit);
+-    sloOn = false;
+-    updateCap();
+-    dcOk = true;
+-    reset(); c.clearCounters();
++    const double rThIn = net::R_IN + (rSrcPad * net::R_PADG) / (rSrcPad + net::R_PADG);
++    double ctlDc = 0, dsDc = 0; bool ok = buildB(B_[0], hB, false, &ctlDc, &sloIdx_);
++    ok = ok && buildB(B_[1], hB, true, nullptr, nullptr);
++    ok = ok && buildBf(Bf_[0], hB, false) && buildBf(Bf_[1], hB, true);
++    ok = ok && buildA(A_[1], h, true, ctlDc, rThIn, &dsDc) && buildA(A_[0], h, false, ctlDc, rThIn, nullptr);
++    for (auto& r : A_) r.tol = 1e-6; for (auto& r : B_) r.tol = 1e-4; for (auto& r : Bf_) r.tol = 1e-4;
++    dcOk = ok; sloOn = false; ctlDc_ = ctlDc; reset();
++    if (!ok) return;
+   }
+-
+-  void setSlo(bool on) { if (on != sloOn) { sloOn = on; updateCap(); } }
+-  void setFit(bool fit) {
+-    vto_ = fit ? kJ5458_VTO : kJ5458typ_VTO;
+-    beta_ = fit ? kJ5458_BETA : kJ5458typ_BETA;
+-  }
+-  void reset() {
+-    vcIn_ = icIn_ = 0.0;
+-    hpOutX_ = hpOutY_ = 0.0;
+-    scX1_ = scY1_ = hpScX_ = hpScY_ = 0.0;
+-    vCtl_ = 0.0506; vG9_ = 0.0506;
++  void setSlo(bool on) {
++    if (on == sloOn) return; sloOn = on;
++    RedB& o = B_[on ? 0 : 1]; RedB& n = B_[on ? 1 : 0];
++    n.copyStateFrom(o);
++    if (sloIdx_ >= 0) { const double g = 2.0 * net::C_SLO * fsInv_inv() / kB; n.z[sloIdx_] = on ? g * ctl_ : 0.0; }
++    Bf_[on ? 1 : 0].copyStateFrom(n);
+   }
++  void setFit(bool f) { if (f == fit) return; RedA& o = A_[fit ? 1 : 0]; RedA& n = A_[f ? 1 : 0]; std::memcpy(n.z, o.z, sizeof(n.z)); fit = f; }
++  void reset() { A_[0].reset(); A_[1].reset(); B_[0].reset(); B_[1].reset(); Bf_[0].reset(); Bf_[1].reset(); scX1_ = scY1_ = 0.0; ctl_ = ctlDc_; accB_ = 0.0; cntB_ = 0; }
+ 
+   inline double proc(double vin) {
+-    // 1. Gain cell: exact closed-form quadratic Shichman-Hodges 2N5458 at IN2 (0 iterations, 0 exp!)
+-    const double vPad = vin * padScale;
+-    const double iSrc = gInEff_ * (vPad - vcIn_) - icIn_ * invInDen_;
+-    const double vgs = vG9_ - vSrcDc_;
+-    const double vt = vgs - vto_;
+-    double vIn2 = 0.0;
+-    if (vt <= 0.0) {
+-      vIn2 = iSrc / gLin_;
+-    } else {
+-      // Exact triode quadratic: -beta*v^2 + (gLin + 2*beta*vt)*v - iSrc = 0
+-      const double b = gLin_ + 2.0 * beta_ * vt;
+-      const double disc = b * b - 4.0 * beta_ * iSrc;
+-      if (disc > 0.0) {
+-        vIn2 = (2.0 * iSrc) / (b + std::sqrt(disc));
+-        // Clamp to saturation branch if vIn2 > vt
+-        if (vIn2 > vt) vIn2 = (iSrc - beta_ * vt * vt) / gLin_;
+-      } else {
+-        vIn2 = (iSrc - beta_ * vt * vt) / gLin_;
+-      }
+-    }
+-    c.iters_ += 1;
+-
+-    // Update C_IN trapezoidal state
+-    const double iCin = iSrc - gInEff_ * vIn2;
+-    const double vcInN = (vPad - vIn2) - rThIn_ * iCin;
+-    icIn_ = gCin_ * (vcInN - vcIn_) - icIn_;
+-    vcIn_ = vcInN;
+-
+-    // 2. Q1/Q2 buffer + C_O output coupling -> DS
+-    const double vBuf = gQ12_ * vIn2;
+-    const double vDs = hpOutB_ * (vBuf - hpOutX_) + hpOutA_ * hpOutY_;
+-    hpOutX_ = vBuf; hpOutY_ = vDs;
+-
+-    // 3. Sidechain: IC1.A shelving LPF (17.5 kHz) -> C_D HPF -> Q4/Q5 gain -> Q6/Q7 PNP full-wave detector -> CTL
+-    const double yLp = scA0_ * (vDs + scX1_) + scB1_ * scY1_;
+-    scX1_ = vDs; scY1_ = yLp;
+-    const double vSc1 = scPad_ * (vDs + scG_ * yLp);
+-    const double vScHp = hpScB_ * (vSc1 - hpScX_) + hpScA_ * hpScY_;
+-    hpScX_ = vSc1; hpScY_ = vScHp;
+-
+-    // Q4*Q5 full-wave drive (soft rail at ±7 V)
+-    const double vDrive = std::fabs(gScAmp_ * vScHp);
+-    const double vAbs = vDrive < 7.0 ? vDrive : 7.0;
+-
+-    // Q6/Q7 PNP detector current into CTL (only conducts when vAbs > 0.45 V and vCtl < kVa - 0.3 V)
+-    double iDet = 0.0;
+-    const double headroom = (kVa - 0.3) - vCtl_;
+-    if (vAbs > 0.45 && headroom > 0.0) {
+-      // Solve vAbs = Veb + iDet * rDetEff, iDet = IS * exp(Veb / Vt) in 3 fast scalar Newton steps
+-      double veb = vAbs < 0.72 ? vAbs : 0.72;
+-      for (int k = 0; k < 4; ++k) {
+-        const double e = mna::sexp(veb * mna::kInvVt);
+-        const double id = kQ2907_IS * e;
+-        const double f = veb + id * rDetEff_ - vAbs;
+-        const double df = 1.0 + id * mna::kInvVt * rDetEff_;
+-        const double dv = f / df;
+-        veb -= dv;
+-        if (std::fabs(dv) < 1e-5) break;
+-      }
+-      iDet = kQ2907_IS * mna::sexp(veb * mna::kInvVt);
+-      // Soft collector saturation near +16 V rail
+-      const double iMax = headroom / rDetEff_;
+-      if (iDet > iMax) iDet = iMax;
+-    }
+-
+-    // Update CTL capacitor (C_REL + optional C_SLO) with exact implicit decay
+-    vCtl_ = (vCtl_ + dtOverC_ * iDet) * relDecay_;
+-    if (vCtl_ < 0.0506) vCtl_ = 0.0506;
+-    if (vCtl_ > kVa - 0.3) vCtl_ = kVa - 0.3;
+-
+-    // 4. Gate RC (R_G = 1M into C_gs + C_gd = 7.5 pF)
+-    vG9_ += gAlpha_ * (vCtl_ - vG9_);
+-
+-    // 5. I/O makeup NE5532 (TL_IO_GAIN = +15.2 dB) + ±14 V swing clamp
+-    const double y = gio * vDs;
++    RedA& A = A_[fit ? 1 : 0]; RedB& B = B_[sloOn ? 1 : 0]; RedB4& Bq = Bf_[sloOn ? 1 : 0];
++    double u[2] = {vin * padScale, ctl_}, ds;
++    A.step(u, &ds);
++    const double ylp = scA0_ * (ds + scX1_) + scB1_ * scY1_; scX1_ = ds; scY1_ = ylp;
++    const double vsc = scPad_ * (ds + scG_ * ylp);
++    accB_ += vsc > kVsat ? kVsat : (vsc < -kVsat ? -kVsat : vsc);
++    if (++cntB_ >= kB) { double ub = accB_ / kB, ctl; accB_ = 0.0; cntB_ = 0; ++nB_;
++      // đường nhanh: BC trễ 1 mẫu; nếu cổng BC tiến gần phân cực thuận thì làm lại mẫu này bằng Newton đủ 8 cổng
++      double zs[6], vs[8], vms[8]; std::memcpy(zs, Bq.z, sizeof zs); std::memcpy(vs, Bq.v, sizeof vs); std::memcpy(vms, Bq.vm1, sizeof vms);
++      Bq.step(&ub, &ctl);
++      bool bad = !Bq.lagOk(vs, kBcLim, kBcD) || !std::isfinite(ctl);
++      if (bad) { ++nSlow_; std::memcpy(Bq.z, zs, sizeof zs); std::memcpy(Bq.v, vs, sizeof vs); std::memcpy(Bq.vm1, vms, sizeof vms); B.copyStateFrom(Bq); B.step(&ub, &ctl); Bq.copyStateFrom(B); }
++      ctl_ = ctl; }
++    c.iters_ = A_[0].iters + A_[1].iters + B_[0].iters + B_[1].iters + Bf_[0].iters + Bf_[1].iters; c.fails_ = A_[0].fails + A_[1].fails + B_[0].fails + B_[1].fails + Bf_[0].fails + Bf_[1].fails;
++    const double y = gio * ds;
+     return y > kVsat ? kVsat : (y < -kVsat ? -kVsat : y);
+   }
+-
+-  double ctlVoltage() const { return vCtl_; }
+-
++  double ctlVoltage() const { return ctl_; }
++  double fsInv_inv() const { return 1.0 / hStep_; }
++  void setTol(double t) { for (auto& r : A_) r.tol = t; for (auto& r : B_) r.tol = t; }
++  RedA A_[2]; RedB B_[2]; RedB4 Bf_[2]; public: static inline double kBcLim = -1.0, kBcD = 1.0; long nSlow_ = 0, nB_ = 0; private:
+  private:
+-  void updateCap() {
+-    const double cTot = net::C_REL + (sloOn ? net::C_SLO : 0.0);
+-    dtOverC_ = dt_ / cTot;
+-    relDecay_ = 1.0 / (1.0 + dtOverC_ * invRRel_);
+-  }
+-
+-  double fs_ = 192000.0, dt_ = 1.0 / 192000.0;
+-  double rThIn_ = 33800.0, gCin_ = 0.0, invInDen_ = 1.0, gInEff_ = 0.0, gShunt_ = 0.0, gLin_ = 1.0, gQ12_ = 0.970;
+-  double vcIn_ = 0.0, icIn_ = 0.0;
+-  double hpOutB_ = 1.0, hpOutA_ = 0.0, hpOutX_ = 0.0, hpOutY_ = 0.0;
+-  double scPad_ = 0.0, scG_ = 0.0, scA0_ = 0.0, scB1_ = 0.0, scX1_ = 0.0, scY1_ = 0.0;
+-  double hpScB_ = 1.0, hpScA_ = 0.0, hpScX_ = 0.0, hpScY_ = 0.0;
+-  double gScAmp_ = 28.5, rDetEff_ = 72.0, invRRel_ = 0.0, vSrcDc_ = 9.87, gAlpha_ = 1.0;
+-  double vto_ = kJ5458_VTO, beta_ = kJ5458_BETA;
+-  double dtOverC_ = 0.0, relDecay_ = 1.0, vCtl_ = 0.0506, vG9_ = 0.0506;
++ public:
++  static inline int kB = 1;
++ private:
++  double accB_ = 0.0; int cntB_ = 0;
++  double scPad_ = 0, scG_ = 0, scA0_ = 0, scB1_ = 0, scX1_ = 0, scY1_ = 0, ctl_ = 0, ctlDc_ = 0, hStep_ = 1.0 / 192000.0; int sloIdx_ = -1;
+ };
+ }  // namespace toneloc
