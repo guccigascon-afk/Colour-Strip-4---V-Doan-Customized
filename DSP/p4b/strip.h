@@ -17,7 +17,7 @@ inline constexpr double kOsC1[8] = {0.037365116712056175, 0.1393618247993496, 0.
                                     0.5844611708405284, 0.7170654296993825, 0.8345820435003801, 0.9443040688885815};
 inline constexpr double kOsC2[4] = {0.040029398175343824, 0.1627607247269219, 0.3812495627182116, 0.7376963807594893};
 inline constexpr double kOsC3[2] = {0.11120975985690686, 0.5384564498142806};
-inline constexpr double kInnerMin = 352800.0;   // tốc độ trong tối thiểu (mốc module 384 kHz; 44,1k·8)
+inline constexpr double kInnerMin = 176400.0;   // 4b: OS 4x @44.1/48k (176.4/192 kHz, THD <=0.3 dB, FR <=0.41 dB @20k)
 inline constexpr double kFullScaleDbu = 18.0;   // mốc mức strip: 0 dBFS = +18 dBu (coordinator)
 
 template <int N> struct Halfband {
@@ -42,7 +42,7 @@ struct OsChain {
 static inline int osFor(double fs) { int k = 1; while (k < 8 && fs * k < kInnerMin - 1.0) k *= 2; return k; }
 
 // 4b: tuỳ chọn sản phẩm đã qua null-test (DECISIONS 4b): predictor + tol x100, chia bước khi Newton fail, tụ tiếp giáp BJT/diode tiếp tuyến mẫu trước
-inline mna::Opt productOpt() { mna::Opt o; o.pred = true; o.tol = 100.0; o.sub = true; o.lagC = 3; return o; }
+inline mna::Opt productOpt() { mna::Opt o; o.pred = true; o.tol = 500.0; o.sub = true; o.lagC = 7; return o; }
 
 struct Cfg {
   pal::Cfg pal;
@@ -59,22 +59,34 @@ class Strip {   // một kênh
  public:
   void prepare(double fs, const Cfg& c) {
     cfg = c; s = pal::solve(c.pal); os = c.osForce > 0 ? c.osForce : osFor(fs); const double fi = fs * os;
+    smA_ = 1.0 - std::exp(-1.0 / (0.005 * fi));
     fa.opt = c.opt; tl.opt = c.opt; mj.opt = c.opt; fa.build(fi, s.Zmod[0]); tl.build(fi, c.tlFit, true); mj.build(fi, s.Zmod[2]);
     tl.setSlo(c.tlSlo); mj.setMode(c.mojoSym, c.mojoMojo);
     osx.init(os); skipIdle_ = c.skipIdle; reset();
   }
-  void reset() { fa.reset(); tl.reset(); mj.reset(); osx.reset(); }
-  // 4b: đổi núm/công tắc lúc chạy (RT, không cấp phát). Module vừa vào lại đường ra (skipIdle) thì về điểm DC.
+  bool ok() const { return fa.dcOk && tl.dcOk && mj.dcOk; }
+  void reset() {
+    fa.reset(); tl.reset(); mj.reset(); osx.reset();
+    for (int k = 0; k < 3; ++k) { gS_[k] = s.G[k]; wS_[k] = s.w[k]; enS_[k] = cfg.pal.eng[k] ? 1.0 : 0.0; }
+    tS_ = s.T; mS_ = cfg.pal.master ? 1.0 : 0.0; settled_ = true;
+  }
+  // 4b: đổi núm/công tắc lúc chạy (RT, không cấp phát) có làm mượt 5 ms chống zipper/click.
   void setConfig(const Cfg& c) {
-    bool was[3]; for (int k = 0; k < 3; ++k) was[k] = active(k);
+    const bool idleBefore[3] = {skipIdle_ && (mS_ <= 1e-6 || enS_[0] <= 1e-6),
+                                skipIdle_ && (mS_ <= 1e-6 || enS_[1] <= 1e-6),
+                                skipIdle_ && (mS_ <= 1e-6 || enS_[2] <= 1e-6)};
     cfg.pal = c.pal; cfg.tlSlo = c.tlSlo; cfg.tlFit = c.tlFit; cfg.mojoSym = c.mojoSym; cfg.mojoMojo = c.mojoMojo;
     s = pal::solve(c.pal);
     fa.setLoad(s.Zmod[0]); mj.setLoad(s.Zmod[2]);
     tl.setSlo(c.tlSlo); tl.setFit(c.tlFit); mj.setMode(c.mojoSym, c.mojoMojo);
-    if (skipIdle_) { if (!was[0] && active(0)) fa.reset(); if (!was[1] && active(1)) tl.reset(); if (!was[2] && active(2)) mj.reset(); }
+    if (idleBefore[0] && c.pal.master && c.pal.eng[0]) fa.reset();
+    if (idleBefore[1] && c.pal.master && c.pal.eng[1]) tl.reset();
+    if (idleBefore[2] && c.pal.master && c.pal.eng[2]) mj.reset();
+    settled_ = false;
   }
   bool active(int k) const { return !skipIdle_ || (cfg.pal.master && cfg.pal.eng[k]); }
   inline double run(double x) {   // x: V đỉnh vi sai tại XLR vào -> V tại XLR ra
+    if (!std::isfinite(x)) x = 0.0;
     return osx.run(x, [this](double v) { return inner(v); });
   }
   int oversample() const { return os; }
@@ -88,21 +100,37 @@ class Strip {   // một kênh
 
  private:
   static inline double cl(double x) { return x > pal::kRail ? pal::kRail : (x < -pal::kRail ? -pal::kRail : x); }
-  inline double inner(double x) {
-    const double cin = pal::kGin * x; double n = cin;
-    if (skipIdle_) {   // 4b: module không nằm trên đường ra thì không chạy (ra không đổi; trạng thái module đứng yên tới khi bật lại)
-      if (!cfg.pal.master) return pal::kGout * cl(s.T * cin);
-      if (cfg.pal.eng[0]) n = s.w[0] * fa.proc(cl(s.G[0] * n));
-      if (cfg.pal.eng[1]) n = s.w[1] * tl.proc(cl(s.G[1] * n));
-      if (cfg.pal.eng[2]) n = s.w[2] * mj.proc(cl(s.G[2] * n));
-      return pal::kGout * cl(s.T * n);
+  inline void stepSmooth() {
+    double md = 0.0;
+    auto upd = [this, &md](double& v, double tgt) {
+      const double d = tgt - v; v += smA_ * d; const double ad = std::fabs(tgt - v); if (ad > md) md = ad;
+    };
+    for (int k = 0; k < 3; ++k) { upd(gS_[k], s.G[k]); upd(wS_[k], s.w[k]); upd(enS_[k], cfg.pal.eng[k] ? 1.0 : 0.0); }
+    upd(tS_, s.T); upd(mS_, cfg.pal.master ? 1.0 : 0.0);
+    if (md < 1e-6) {
+      for (int k = 0; k < 3; ++k) { gS_[k] = s.G[k]; wS_[k] = s.w[k]; enS_[k] = cfg.pal.eng[k] ? 1.0 : 0.0; }
+      tS_ = s.T; mS_ = cfg.pal.master ? 1.0 : 0.0; settled_ = true;
     }
-    const double y1 = fa.proc(cl(s.G[0] * n)); if (cfg.pal.eng[0]) n = s.w[0] * y1;
-    const double y2 = tl.proc(cl(s.G[1] * n)); if (cfg.pal.eng[1]) n = s.w[1] * y2;
-    const double y3 = mj.proc(cl(s.G[2] * n)); if (cfg.pal.eng[2]) n = s.w[2] * y3;
-    return pal::kGout * cl(s.T * (cfg.pal.master ? n : cin));
+  }
+  inline double inner(double x) {
+    if (!settled_) stepSmooth();
+    const double cin = pal::kGin * x; double n = cin;
+    if (skipIdle_) {   // 4b: module ngoài đường ra (sau khi ramp tắt xong) thì bỏ qua
+      if (mS_ <= 1e-6) return pal::kGout * cl(tS_ * cin);
+      if (enS_[0] > 1e-6) { const double y = wS_[0] * fa.proc(cl(gS_[0] * n)); n = enS_[0] >= 1.0 - 1e-6 ? y : n + enS_[0] * (y - n); }
+      if (enS_[1] > 1e-6) { const double y = wS_[1] * tl.proc(cl(gS_[1] * n)); n = enS_[1] >= 1.0 - 1e-6 ? y : n + enS_[1] * (y - n); }
+      if (enS_[2] > 1e-6) { const double y = wS_[2] * mj.proc(cl(gS_[2] * n)); n = enS_[2] >= 1.0 - 1e-6 ? y : n + enS_[2] * (y - n); }
+      const double out = mS_ >= 1.0 - 1e-6 ? n : cin + mS_ * (n - cin);
+      return pal::kGout * cl(tS_ * out);
+    }
+    const double y1 = wS_[0] * fa.proc(cl(gS_[0] * n)); if (enS_[0] > 1e-6) n = enS_[0] >= 1.0 - 1e-6 ? y1 : n + enS_[0] * (y1 - n);
+    const double y2 = wS_[1] * tl.proc(cl(gS_[1] * n)); if (enS_[1] > 1e-6) n = enS_[1] >= 1.0 - 1e-6 ? y2 : n + enS_[1] * (y2 - n);
+    const double y3 = wS_[2] * mj.proc(cl(gS_[2] * n)); if (enS_[2] > 1e-6) n = enS_[2] >= 1.0 - 1e-6 ? y3 : n + enS_[2] * (y3 - n);
+    const double out = mS_ >= 1.0 - 1e-6 ? n : (mS_ <= 1e-6 ? cin : cin + mS_ * (n - cin));
+    return pal::kGout * cl(tS_ * out);
   }
   Cfg cfg; pal::Sol s{}; int os = 1; OsChain osx; bool skipIdle_ = true;
+  double smA_ = 1.0, gS_[3] = {1, 1, 1}, wS_[3] = {1, 1, 1}, enS_[3] = {1, 1, 1}, tS_ = 1.0, mS_ = 1.0; bool settled_ = true;
   fa38::Fa38 fa; toneloc::Toneloc tl; mojo::Mojo mj;
 };
 }  // namespace strip

@@ -1,0 +1,5 @@
+# dsp sha256 ../DSP/gen/pal_net.h=10b2a9e0 ../DSP/p4b/palette.h=9f013b13 ../DSP/p4b/strip.h=6001c7c9 spice/models_passive.lib=c466044c
+# Verified 2026-12-15: g++ -O3 -std=c++17 -Wall -Wextra -Werror
+mna_test: PASS
+strip_cli vs strip4b_cli (--knob 10,10,10, -6 dBFS 1 kHz, OS 8x): null = -73.45 dB, fails = 0
+Toneloc TL_R4 ngspice 39 clean 2N5458 (CGD=3pF): attack within2dB 1.48 ms, release FST 575.5 ms, 80 Hz overshoot 0 dB

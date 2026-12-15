@@ -1,0 +1,9 @@
+# sources/search_log.tsv — one row per source class searched
+# id	class	target	act	date	evidence	sha256	result	note
+S1	repo	FA38/ref/trident_arange_ED3162_*.png	audit	2026-12-15	ref/trident_arange_ED3162_input_line_amp.png	23d1933f	found	Trident A-Range ED3162 schematics in repo
+S2	project	FA38/DECISIONS.md	audit	2026-12-15	DECISIONS.md	3f844671	found	FA38_R1 5d585125 golden netlist & SPICE models
+S3	designer-forum	diyrecordingequipment.com/products/fa38-colour	fetch	2026-12-15	https://www.diyrecordingequipment.com/products/fa38-colour	-	found	DIYRE FA38 product page & Ken Pearsall design notes
+S4	build-thread	DIYRE FA38 Assembly Guide & reviews	fetch	2026-12-15	https://www.diyrecordingequipment.com/products/fa38-colour	-	found	User build feedback & noise/headroom notes
+S5	bench	FA38/REPORT.md SPICE soul suite	audit	2026-12-15	REPORT.md	0929e476	found	SPICE + C++ MNA oracle verification
+S6	patent	Trident A-Range discrete class-A circuit	search	2026-12-15	-	-	none	No patent covering 1971 Trident A-Range line/output amp
+S7	datasheet	Central 2N3019/2N2905A + Cordell BC550C/BC560C + Nexperia BC857C	audit	2026-12-15	spice/models_vendor.lib	cd6616aa	found	All 6 semiconductor models verified sane

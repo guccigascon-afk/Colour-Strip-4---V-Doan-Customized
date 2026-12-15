@@ -1,0 +1,5 @@
+# dsp sha256 ../DSP/gen/mojo_net.h=8b97deb4 ../DSP/p4b/mna.h=6f08737e ../DSP/p4b/mojo.h=cd5632be ../DSP/p4b/strip.h=6001c7c9 spice/models_vishayfit.lib=cc388c2c
+# DSP 4b Audit 2026-12-15
+NaN torture test (1 NaN @ sample 1000 / 24000): NaN total = 0/24000, fails = 0, fallback = 0
+Smoothing: 5 ms one-pole on G/w/T/eng/master (zero-overhead settled fast-path)
+pluginval --strictness-level 10 --validate-in-process (V-Strip Colour.vst3): SUCCESS

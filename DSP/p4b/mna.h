@@ -42,17 +42,21 @@ static inline double pnjlim(double vnew, double vold, double vt, double vcrit, b
   return vnew;
 }
 static inline double vcritOf(double nvt, double is) { return nvt * std::log(nvt / (1.4142135623730951 * is)); }
-static inline double sexp(double x) { return x > 80.0 ? std::exp(80.0) * (1.0 + x - 80.0) : std::exp(x); }   // chặn tràn số
+static inline double sexp(double x) { return x > 80.0 ? 5.54062238439351e34 * (1.0 + x - 80.0) : std::exp(x); }   // chặn tràn số
 
 // Điện tích tiếp giáp suy giảm SPICE (FC = 0,5), trả q và C
 static inline void depl(double v, double cj, double vj, double m, double& q, double& c) {
   if (cj <= 0) { q = c = 0; return; }
   const double fc = 0.5, fcv = fc * vj;
   if (v < fcv) {
-    const double a = 1.0 - v / vj, s = std::pow(a, -m);
+    const double a = 1.0 - v / vj;
+    const double s = (m == 0.5) ? (1.0 / std::sqrt(a)) : std::pow(a, -m);
     c = cj * s; q = cj * vj / (1.0 - m) * (1.0 - a * s);
   } else {
-    const double f1 = vj / (1.0 - m) * (1.0 - std::pow(1.0 - fc, 1.0 - m)), f2 = std::pow(1.0 - fc, 1.0 + m), f3 = 1.0 - fc * (1.0 + m);
+    const double om = 1.0 - m, op = 1.0 + m;
+    const double p1 = (m == 0.5) ? 0.7071067811865475 : std::pow(0.5, om);
+    const double f2 = (m == 0.5) ? 0.35355339059327373 : std::pow(0.5, op);
+    const double f1 = vj / om * (1.0 - p1), f3 = 1.0 - fc * op;
     c = cj / f2 * (f3 + m * v / vj);
     q = cj * f1 + cj / f2 * (f3 * (v - fcv) + m / (2.0 * vj) * (v * v - fcv * fcv));
   }
@@ -73,7 +77,7 @@ class Circuit {
     if (d.RS > 0) { x.ai = node(); R(a, x.ai, d.RS); } else x.ai = a;
     x.vcrit = vcritOf(d.N * kVt, d.IS); dio_.push_back(x);
   }
-  void Q(int c, int b, int e, const BjtCard& m, int pol) { Bjt x{}; x.m = m; x.c = c; x.b = b; x.e = e; x.p = pol; x.vcrit = vcritOf(m.NF * kVt, m.IS); bjt_.push_back(x); }
+  void Q(int c, int b, int e, const BjtCard& m, int pol) { Bjt x{}; x.m = m; x.c = c; x.b = b; x.e = e; x.p = pol; x.vcrit = vcritOf(m.NF * kVt, m.IS); x.vcritR = vcritOf(m.NR * kVt, m.IS); bjt_.push_back(x); }
   void J(int d, int g, int s, const JfetCard& m) {   // N-channel
     Jf x{}; x.m = m; x.g = g;
     x.di = m.RD > 0 ? node() : d; if (m.RD > 0) R(d, x.di, m.RD);
@@ -101,7 +105,9 @@ class Circuit {
     std::vector<double> full = fv_;
     bool ok = false;
     std::fill(x_.begin(), x_.end(), 0.0);
-    for (auto& d : dio_) d.vl = 0; for (auto& q : bjt_) q.vbe = q.vbc = 0; for (auto& j : jf_) j.vgs = j.vgd = 0;
+    for (auto& d : dio_) d.vl = 0;
+    for (auto& q : bjt_) q.vbe = q.vbc = 0;
+    for (auto& j : jf_) j.vgs = j.vgd = 0;
     dc_ = true; rebuild_ = true;
     const int S = 40;
     for (int s = 1; s <= S; ++s) {
@@ -123,12 +129,15 @@ class Circuit {
 
   // ---------- một bước thời gian (RT) ----------
   bool step() {
-    if (sub_ && !dc_) std::copy(x_.begin(), x_.end(), xs_.begin());   // 4b: giữ nghiệm mẫu trước cho chia bước
+    const bool hasSrcFinite = [&]() { for (auto& s : src_) if (!std::isfinite(s.v)) return false; return true; }();
+    if (!hasSrcFinite) { ++fails_; for (auto& s : src_) if (!std::isfinite(s.v)) s.v = s.vprev; return false; }
+    if (!dc_) { if ((int)xs_.size() != N_) xs_.assign(N_, 0.0); std::copy(x_.begin(), x_.end(), xs_.begin()); }
     if (pred_) { double* x = x_.data(); double* xm = xm1_.data(); for (int i = 0; i < N_; ++i) { const double t = x[i]; x[i] = 2.0 * t - xm[i]; xm[i] = t; } }   // 4b: dự báo tuyến tính
     bool ok = newton(kMaxIt);
     itTot_ += it_ > kMaxIt ? kMaxIt : it_;
     if (!ok && sub_ && !dc_) { ++subs_; ok = subStep(1); }   // subStep tự chấp nhận các nửa bước
-    else { MNA_T(0); acceptStep(); MNA_T(5); }
+    else if (ok) { MNA_T(0); acceptStep(); MNA_T(5); }
+    else if (!dc_) { std::copy(xs_.begin(), xs_.end(), x_.begin()); if (pred_) std::copy(xs_.begin(), xs_.end(), xm1_.begin()); syncLimits(); }
     if (!ok) ++fails_;
     for (auto& s : src_) s.vprev = s.v;
     return ok;
@@ -149,7 +158,7 @@ class Circuit {
       bool k = newton(kMaxIt);
       if (k) acceptStep();
       else if (depth < 3) k = subStep(depth + 1);
-      else acceptStep();
+      else { std::copy(xs_.begin(), xs_.end(), x_.begin()); syncLimits(); }
       ok = ok && k;
     }
     setStep(h0);
@@ -176,13 +185,17 @@ class Circuit {
     s.x = x_; s.cvp.clear(); s.cip.clear(); s.q.clear();
     for (auto& c : caps_) { s.cvp.push_back(c.vp); s.cip.push_back(c.ip); }
     auto pq = [&s](const Qs& q) { s.q.push_back(q.q); s.q.push_back(q.i); s.q.push_back(q.cl); s.q.push_back(q.vp); };
-    for (auto& d : dio_) pq(d.qj); for (auto& q : bjt_) { pq(q.qbe); pq(q.qbc); } for (auto& j : jf_) { pq(j.qgs); pq(j.qgd); }
+    for (auto& d : dio_) pq(d.qj);
+    for (auto& q : bjt_) { pq(q.qbe); pq(q.qbc); }
+    for (auto& j : jf_) { pq(j.qgs); pq(j.qgd); }
   }
   void load(const Snap& s) {   // không cấp phát: kích thước đã cố định
     std::copy(s.x.begin(), s.x.end(), x_.begin()); std::copy(s.x.begin(), s.x.end(), xm1_.begin()); size_t k = 0, m = 0;
     for (auto& c : caps_) { c.vp = s.cvp[k]; c.ip = s.cip[k]; ++k; }
     auto lq = [&s, &m](Qs& q) { q.q = s.q[m]; q.i = s.q[m + 1]; q.cl = s.q[m + 2]; q.vp = s.q[m + 3]; m += 4; };
-    for (auto& d : dio_) lq(d.qj); for (auto& q : bjt_) { lq(q.qbe); lq(q.qbc); } for (auto& j : jf_) { lq(j.qgs); lq(j.qgd); }
+    for (auto& d : dio_) lq(d.qj);
+    for (auto& q : bjt_) { lq(q.qbe); lq(q.qbc); }
+    for (auto& j : jf_) { lq(j.qgs); lq(j.qgd); }
     for (auto& d : dio_) d.vl = v(d.ai) - v(d.k);
     for (auto& q : bjt_) { q.vbe = q.p * (v(q.b) - v(q.e)); q.vbc = q.p * (v(q.b) - v(q.c)); }
     for (auto& j : jf_) { j.vgs = v(j.g) - v(j.si); j.vgd = v(j.g) - v(j.di); }
@@ -196,7 +209,7 @@ class Circuit {
   struct Src { int a; double g, v, vsave, vprev; };
   struct Qs { double q = 0, i = 0, cl = 0, vp = 0; };   // cl/vp: C và áp tiếp giáp tại mẫu chấp nhận trước (4b linJ / lagC)   // cl: C tiếp giáp tại điểm DC (4b linJ)
   struct Dio { DiodeCard c; int a, ai, k; double vl, vcrit; Qs qj; };
-  struct Bjt { BjtCard m; int c, b, e, p; double vbe, vbc, vcrit; Qs qbe, qbc; };
+  struct Bjt { BjtCard m; int c, b, e, p; double vbe, vbc, vcrit, vcritR; Qs qbe, qbc; };
   struct Jf { JfetCard m; int g, di, si; double vgs, vgd, vcrit; Qs qgs, qgd; };
   struct Oa { int o, p, n, k; double A, vs; };
 
@@ -211,7 +224,8 @@ class Circuit {
 
   void initQ(Qs& q, double cj, double vj, double m, double vv, int lin) { double c; depl(vv, cj, vj, m, q.q, c); q.i = 0; q.cl = c; q.vp = vv; if (lin == 1) q.q = c * vv; }
   void acceptQ(Qs& q, double cj, double vj, double m, double vv, int lin) {
-    if (cj <= 0) return; double qn, c; if (lin == 1) { c = q.cl; qn = c * vv; } else depl(vv, cj, vj, m, qn, c);
+    if (cj <= 0) return;
+    double qn, c; if (lin == 1) { c = q.cl; qn = c * vv; } else depl(vv, cj, vj, m, qn, c);
     q.cl = c; q.vp = vv;
     q.i = 2.0 / h_ * (qn - q.q) - q.i; q.q = qn;
   }
@@ -249,24 +263,30 @@ class Circuit {
     for (auto& q : bjt_) {
       const BjtCard& m = q.m; const int p = q.p;
       double vbe = p * (v(q.b) - v(q.e)), vbc = p * (v(q.b) - v(q.c));
-      vbe = pnjlim(vbe, q.vbe, m.NF * kVt, q.vcrit, lim_); vbc = pnjlim(vbc, q.vbc, m.NR * kVt, vcritOf(m.NR * kVt, m.IS), lim_);
+      vbe = pnjlim(vbe, q.vbe, m.NF * kVt, q.vcrit, lim_); vbc = pnjlim(vbc, q.vbc, m.NR * kVt, q.vcritR, lim_);
       q.vbe = vbe; q.vbc = vbc;
       const double ve = m.NF * kVt, vc = m.NR * kVt;
-      const double eb = sexp(vbe / ve), ec = sexp(vbc / vc);
+      const double eb = vbe > -37.0 * ve ? sexp(vbe / ve) : 0.0;
+      const double ec = vbc > -37.0 * vc ? sexp(vbc / vc) : 0.0;
       const double cbe = m.IS * (eb - 1.0) + kGmin * vbe, gbe = m.IS / ve * eb + kGmin;
       const double cbc = m.IS * (ec - 1.0) + kGmin * vbc, gbc = m.IS / vc * ec + kGmin;
       double cben = 0, gben = 0, cbcn = 0, gbcn = 0;
-      if (m.ISE > 0) { const double t = sexp(vbe / (m.NE * kVt)); cben = m.ISE * (t - 1.0); gben = m.ISE / (m.NE * kVt) * t; }
-      if (m.ISC > 0) { const double t = sexp(vbc / (m.NC * kVt)); cbcn = m.ISC * (t - 1.0); gbcn = m.ISC / (m.NC * kVt) * t; }
+      if (m.ISE > 0) { const double ven = m.NE * kVt; const double t = vbe > -37.0 * ven ? sexp(vbe / ven) : 0.0; cben = m.ISE * (t - 1.0); gben = m.ISE / ven * t; }
+      if (m.ISC > 0) { const double vcn = m.NC * kVt; const double t = vbc > -37.0 * vcn ? sexp(vbc / vcn) : 0.0; cbcn = m.ISC * (t - 1.0); gbcn = m.ISC / vcn * t; }
       const double ivaf = m.VAF > 0 ? 1.0 / m.VAF : 0.0, ivar = m.VAR > 0 ? 1.0 / m.VAR : 0.0;
       const double oik = m.IKF > 0 ? 1.0 / m.IKF : 0.0, oikr = m.IKR > 0 ? 1.0 / m.IKR : 0.0;
-      const double q1 = 1.0 / (1.0 - ivaf * vbc - ivar * vbe);
+      const double q1 = 1.0 / std::max(1e-3, 1.0 - ivaf * vbc - ivar * vbe);
       double qb, dqbdve, dqbdvc;
       if (oik == 0 && oikr == 0) { qb = q1; dqbdve = q1 * qb * ivar; dqbdvc = q1 * qb * ivaf; }
       else {
-        const double q2 = oik * cbe + oikr * cbc, arg = std::max(0.0, 1.0 + 4.0 * q2);
+        const double q2 = oik * cbe + oikr * cbc, x4 = 4.0 * q2, arg = std::max(0.0, 1.0 + x4);
         const double nk = m.NK > 0 ? m.NK : 0.5;
-        const double pm = arg != 0 ? (nk == 0.5 ? 1.0 / std::sqrt(arg) : std::pow(arg, nk - 1.0)) : 0.0;   // 4b: một pow (sq = pm·arg)
+        double pm = 0.0;
+        if (arg != 0.0) {
+          if (nk == 0.5) pm = 1.0 / std::sqrt(arg);
+          else if (std::fabs(x4) < 1e-3) { const double a = nk - 1.0; pm = 1.0 + a * x4 * (1.0 + 0.5 * (a - 1.0) * x4); }
+          else pm = std::pow(arg, nk - 1.0);
+        }
         const double sq = arg != 0 ? pm * arg : 1.0;
         qb = q1 * (1.0 + sq) / 2.0;
         const double dsq = 4.0 * nk * pm;   // d sq / d q2
@@ -292,8 +312,8 @@ class Circuit {
       j.vgs = vgs; j.vgd = vgd;
       const double vds = vgs - vgd;
       // diode cổng
-      { const double e = sexp(vgs / kVt), i = m.IS * (e - 1.0) + kGmin * vgs, g = m.IS / kVt * e + kGmin; cond(j.g, j.si, g); isrc(j.g, j.si, i - g * vgs); }
-      { const double e = sexp(vgd / kVt), i = m.IS * (e - 1.0) + kGmin * vgd, g = m.IS / kVt * e + kGmin; cond(j.g, j.di, g); isrc(j.g, j.di, i - g * vgd); }
+      { const double e = vgs > -37.0 * kVt ? sexp(vgs / kVt) : 0.0, i = m.IS * (e - 1.0) + kGmin * vgs, g = m.IS / kVt * e + kGmin; cond(j.g, j.si, g); isrc(j.g, j.si, i - g * vgs); }
+      { const double e = vgd > -37.0 * kVt ? sexp(vgd / kVt) : 0.0, i = m.IS * (e - 1.0) + kGmin * vgd, g = m.IS / kVt * e + kGmin; cond(j.g, j.di, g); isrc(j.g, j.di, i - g * vgd); }
       // kênh: id (di->si), đạo hàm theo vgs, vds
       auto f = [&m](double vg, double vd, double& gmg, double& gdd) {   // vd >= 0
         const double vt = vg - m.VTO;
@@ -472,11 +492,12 @@ class Circuit {
       sampleIfLearning();
       if (!(useSparse_ && !dc_ ? solveSparse() : solve())) return false;
       MNA_T(2);
-      double err = 0; bool conv = true;
+      bool conv = true;
       for (int i = 0; i < N_; ++i) {
-        const double d = std::fabs(xn_[(size_t)i] - x_[(size_t)i]);
-        if (d > tolA_ + tolR_ * std::fabs(xn_[(size_t)i])) conv = false;
-        err = std::max(err, d);
+        const double vni = xn_[(size_t)i];
+        if (!std::isfinite(vni)) return false;
+        const double d = std::fabs(vni - x_[(size_t)i]);
+        if (!(d <= tolA_ + tolR_ * std::fabs(vni))) conv = false;
       }
       std::swap(x_, xn_); MNA_T(3);
       if (conv && !lim_) return true;

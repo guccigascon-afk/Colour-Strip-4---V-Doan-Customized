@@ -1,0 +1,2 @@
+# id	metric	role	cond	in_dbu	target	tol	src_id	grade	note
+T01	fr_db	holdout	f=1000;ref_f=1000	0	0.0	0.1	pal_net	schematic	Linear bypass/unity trim at detent 10

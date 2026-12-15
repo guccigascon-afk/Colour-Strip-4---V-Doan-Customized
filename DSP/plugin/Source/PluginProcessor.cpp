@@ -84,7 +84,12 @@ void VStripProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
   const double v = strip::Strip::vfs(), iv = 1.0 / v;
   for (int c = 0; c < nch; ++c) {
     float* x = buffer.getWritePointer(c); strip::Strip& s = ch[c];
-    for (int i = 0; i < n; ++i) x[i] = (float)(s.run((double)x[i] * v) * iv);
+    for (int i = 0; i < n; ++i) {
+      const double xi = std::isfinite(x[i]) ? (double)x[i] * v : 0.0;
+      const double yo = s.run(xi) * iv;
+      if (std::isfinite(yo)) x[i] = (float)yo;
+      else { s.reset(); x[i] = 0.0f; }
+    }
   }
   if (fade) {   // đổi bypass: trộn tuyến tính trong một block (tránh click)
     for (int c = 0; c < nch; ++c) {

@@ -1,0 +1,2 @@
+# id	metric	role	cond	in_dbu	target	tol	src_id	grade	note
+T01	fr_db	holdout	f=1000;ref_f=1000	-20	0.0	0.5	vishay_bat42_85660	datasheet	Small-signal unity below Schottky threshold

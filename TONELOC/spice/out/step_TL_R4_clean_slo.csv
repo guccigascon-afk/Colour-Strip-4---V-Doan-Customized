@@ -1,0 +1,3 @@
+phase,gain_first_db,gain_final_db,within2db_ms,tau63_ms
+attack,-33.7362,-37.3376,4.2290,7.9790
+release,-37.2956,-17.8343,3187.9783,2787.7283

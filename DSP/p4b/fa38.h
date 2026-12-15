@@ -47,7 +47,7 @@ struct Fa38 {
     using namespace mna;
     c = Circuit(); c.setLinJunctionCaps(opt.linJ);
     const int VP = c.fixedNode(kVcc), VM = c.fixedNode(-kVcc), G0 = GND;
-    IN = c.node(); const int B1 = c.node(), N1 = c.node(), E1 = c.node(), C34 = c.node(), B3 = c.node(), N3 = c.node(), FB = c.node();
+    IN = c.node(); const int B1 = c.node(), N1 = c.node(), E1 = c.node(), B3 = c.node(), N3 = c.node(), FB = c.node();
     AMP = c.node(); FBC = c.node(); const int VAS = c.node(), BS = c.node(), B5 = c.node(), DM = c.node(), D1K = c.node(), E5 = c.node(), E6 = c.node();
     const int C10P = c.node(); OUT = c.node();
     // --- Input: CFP T1/T2
@@ -59,9 +59,8 @@ struct Fa38 {
     c.C(VP, N1, net::C2);
     c.Q(E1, N1, VP, cardBC557C(), -1);          // T2 PNP B=N1 C=E1 E=V+
     c.R(E1, G0, net::R2);
-    // --- coupling back-to-back
-    c.C(E1, C34, net::C3);
-    c.C(C34, B3, net::C4);
+    // --- coupling back-to-back: tụ nối tiếp C3*C4/(C3+C4) tương đương chính xác, bỏ nút C34
+    c.C(E1, B3, (net::C3 * net::C4) / (net::C3 + net::C4));
     // --- output amp
     c.R(VP, B3, net::R7);
     c.R(B3, G0, net::R3);
@@ -87,9 +86,8 @@ struct Fa38 {
     c.R(AMP, C10P, net::R13);
     c.C(C10P, OUT, net::C10);
     c.R(OUT, G0, net::R14);
-    // --- rail decoupling: hai đầu là nút cố định -> không ảnh hưởng (giữ để đủ dòng netlist)
-    c.C(VP, G0, net::C9);
-    c.C(G0, VM, net::C11);
+    // --- rail decoupling C9 (VP-G0), C11 (G0-VM): hai đầu cố định -> bỏ ở 4b
+    (void)VM;
     // LEDR/LEDB/CON1: chỉ LED, ngoài đường tín hiệu (không dịch). J1: cổng.
     // --- fixture
     src = c.Vin(IN, kRsrc);

@@ -1,0 +1,5 @@
+# sources/manifest.tsv — Gear Mod Kit WP1 source ledger (do not package sources/ binaries into releases)
+# id	kind	target	date	sha256	page	note
+central_pn2907a	file	spice/models/PN2907A.LIB	2026-12-15	773c35220b9e5bd7	-	Central Semiconductor PN2907A SPICE card (Toneloc BOM PNP)
+onsemi_2n5457d	file	ref/onsemi_2n5457-d.pdf	2026-12-15	d547280c34509502	p.3	onsemi 2N5457-D Rev.6 p.3 (Ciss typ 4.5pF, Crss max 3.0pF) + PSpice J2N5458
+m62v_manual	file	ref/M62V_guide_en-US.pdf	2026-12-15	b2388a1d69bae3ff	p.2	Reference spec for targets.tsv

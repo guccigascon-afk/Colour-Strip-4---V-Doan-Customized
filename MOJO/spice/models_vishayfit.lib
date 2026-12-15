@@ -1,4 +1,5 @@
 * BAT42 (DO-35) | IS N RS fitted to Vishay datasheet 85660 Rev.2.2 Fig.2 typical forward curve, Tj=25 C,
 * 0.01..100 mA (spice/bat42_fit.py; rms 4.5 mV, max 3.0 mV over 0.01..20 mA).
 * CJO/M/VJ/EG/XTI/BV taken from the ST vendor card (C(1V) = 7.2 pF vs Vishay CD 7 pF typ), BV/IBV from the 30 V rating.
+* gmk: UNVERIFIED src=vishay_bat42_85660
 .MODEL BAT42 D IS=6.6710e-08 N=1.0495 RS=3.219 CJO=13.698E-12 M=.50005 VJ=.38464 EG=.69 XTI=2 BV=30 IBV=100e-6 TT=0

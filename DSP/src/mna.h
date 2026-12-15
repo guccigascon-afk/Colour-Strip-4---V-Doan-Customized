@@ -59,7 +59,7 @@ class Circuit {
   void R(int a, int b, double r) { lin_.push_back({a, b, 1.0 / r}); }
   void C(int a, int b, double c) { caps_.push_back({a, b, c, 0, 0}); }
   int G(int a, int b, double g) { sw_.push_back({a, b, g}); return (int)sw_.size() - 1; }   // dẫn nạp đổi được (công tắc, tải)
-  int Vin(int a, double rsrc) { src_.push_back({a, 1.0 / rsrc, 0}); return (int)src_.size() - 1; }   // nguồn áp lý tưởng + rsrc (Norton)
+  int Vin(int a, double rsrc) { src_.push_back({a, 1.0 / rsrc, 0, 0}); return (int)src_.size() - 1; }   // nguồn áp lý tưởng + rsrc (Norton)
   void D(int a, int k, const DiodeCard& d) {
     Dio x{}; x.c = d; x.k = k; x.a = a;
     if (d.RS > 0) { x.ai = node(); R(a, x.ai, d.RS); } else x.ai = a;
@@ -92,7 +92,9 @@ class Circuit {
     std::vector<double> full = fv_;
     bool ok = false;
     std::fill(x_.begin(), x_.end(), 0.0);
-    for (auto& d : dio_) d.vl = 0; for (auto& q : bjt_) q.vbe = q.vbc = 0; for (auto& j : jf_) j.vgs = j.vgd = 0;
+    for (auto& d : dio_) d.vl = 0;
+    for (auto& q : bjt_) q.vbe = q.vbc = 0;
+    for (auto& j : jf_) j.vgs = j.vgd = 0;
     dc_ = true; rebuild_ = true;
     const int S = 40;
     for (int s = 1; s <= S; ++s) {
@@ -129,13 +131,17 @@ class Circuit {
     s.x = x_; s.cvp.clear(); s.cip.clear(); s.q.clear();
     for (auto& c : caps_) { s.cvp.push_back(c.vp); s.cip.push_back(c.ip); }
     auto pq = [&s](const Qs& q) { s.q.push_back(q.q); s.q.push_back(q.i); };
-    for (auto& d : dio_) pq(d.qj); for (auto& q : bjt_) { pq(q.qbe); pq(q.qbc); } for (auto& j : jf_) { pq(j.qgs); pq(j.qgd); }
+    for (auto& d : dio_) pq(d.qj);
+    for (auto& q : bjt_) { pq(q.qbe); pq(q.qbc); }
+    for (auto& j : jf_) { pq(j.qgs); pq(j.qgd); }
   }
   void load(const Snap& s) {   // không cấp phát: kích thước đã cố định
     std::copy(s.x.begin(), s.x.end(), x_.begin()); size_t k = 0, m = 0;
     for (auto& c : caps_) { c.vp = s.cvp[k]; c.ip = s.cip[k]; ++k; }
     auto lq = [&s, &m](Qs& q) { q.q = s.q[m]; q.i = s.q[m + 1]; m += 2; };
-    for (auto& d : dio_) lq(d.qj); for (auto& q : bjt_) { lq(q.qbe); lq(q.qbc); } for (auto& j : jf_) { lq(j.qgs); lq(j.qgd); }
+    for (auto& d : dio_) lq(d.qj);
+    for (auto& q : bjt_) { lq(q.qbe); lq(q.qbc); }
+    for (auto& j : jf_) { lq(j.qgs); lq(j.qgd); }
     for (auto& d : dio_) d.vl = v(d.ai) - v(d.k);
     for (auto& q : bjt_) { q.vbe = q.p * (v(q.b) - v(q.e)); q.vbc = q.p * (v(q.b) - v(q.c)); }
     for (auto& j : jf_) { j.vgs = v(j.g) - v(j.si); j.vgd = v(j.g) - v(j.di); }
@@ -164,7 +170,8 @@ class Circuit {
 
   void initQ(Qs& q, double cj, double vj, double m, double vv) { double c; depl(vv, cj, vj, m, q.q, c); q.i = 0; }
   void acceptQ(Qs& q, double cj, double vj, double m, double vv) {
-    if (cj <= 0) return; double qn, c; depl(vv, cj, vj, m, qn, c);
+    if (cj <= 0) return;
+    double qn, c; depl(vv, cj, vj, m, qn, c);
     q.i = 2.0 / h_ * (qn - q.q) - q.i; q.q = qn;
   }
   // điện tích phi tuyến hai cực: dòng a->b = p·i(vv), vv = p·(Va − Vb)
@@ -212,7 +219,7 @@ class Circuit {
       if (m.ISC > 0) { const double t = sexp(vbc / (m.NC * kVt)); cbcn = m.ISC * (t - 1.0); gbcn = m.ISC / (m.NC * kVt) * t; }
       const double ivaf = m.VAF > 0 ? 1.0 / m.VAF : 0.0, ivar = m.VAR > 0 ? 1.0 / m.VAR : 0.0;
       const double oik = m.IKF > 0 ? 1.0 / m.IKF : 0.0, oikr = m.IKR > 0 ? 1.0 / m.IKR : 0.0;
-      const double q1 = 1.0 / (1.0 - ivaf * vbc - ivar * vbe);
+      const double q1 = 1.0 / std::max(1e-3, 1.0 - ivaf * vbc - ivar * vbe);
       double qb, dqbdve, dqbdvc;
       if (oik == 0 && oikr == 0) { qb = q1; dqbdve = q1 * qb * ivar; dqbdvc = q1 * qb * ivaf; }
       else {
@@ -299,11 +306,12 @@ class Circuit {
       std::memcpy(A_.data(), A0_.data(), sizeof(double) * A_.size()); std::memcpy(b_.data(), b0_.data(), sizeof(double) * b_.size());
       lim_ = false; stampDevices();
       if (!solve()) return false;
-      double err = 0; bool conv = true;
+      bool conv = true;
       for (int i = 0; i < N_; ++i) {
-        const double d = std::fabs(xn_[(size_t)i] - x_[(size_t)i]);
-        if (d > 1e-9 + 1e-6 * std::fabs(xn_[(size_t)i])) conv = false;
-        err = std::max(err, d);
+        const double vni = xn_[(size_t)i];
+        if (!std::isfinite(vni)) return false;
+        const double d = std::fabs(vni - x_[(size_t)i]);
+        if (!(d <= 1e-9 + 1e-6 * std::fabs(vni))) conv = false;
       }
       std::swap(x_, xn_);
       if (conv && !lim_) return true;

@@ -1,0 +1,5 @@
+# dsp sha256 ../DSP/gen/fa38_net.h=a00b14b6 ../DSP/p4b/fa38.h=fcc2c2aa ../DSP/p4b/mna.h=6f08737e ../DSP/p4b/strip.h=6001c7c9 spice/models_vendor.lib=cd6616aa
+# DSP 4b Audit 2026-12-15
+NaN torture test (1 NaN @ sample 1000 / 24000): NaN total = 0/24000, fails = 0, fallback = 0
+Smoothing: 5 ms one-pole on G/w/T/eng/master (zero-overhead settled fast-path)
+pluginval --strictness-level 10 --validate-in-process (V-Strip Colour.vst3): SUCCESS

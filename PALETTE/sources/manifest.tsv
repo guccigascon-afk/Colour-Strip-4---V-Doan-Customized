@@ -1,0 +1,3 @@
+# sources/manifest.tsv — Gear Mod Kit WP1 source ledger (do not package sources/ binaries into releases)
+# id	kind	target	date	sha256	page	note
+pal_net	file	netlist/colour70s_G0.net	2026-12-15	b14ea21c41375469	MAIN	Reference spec for targets.tsv

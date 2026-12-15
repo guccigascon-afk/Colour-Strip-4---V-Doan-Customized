@@ -1,0 +1,9 @@
+# sources/search_log.tsv — one row per source class searched
+# id	class	target	act	date	evidence	sha256	result	note
+S1	repo	PALETTE/netlist/colour70s_G0.net	audit	2026-12-15	netlist/colour70s_G0.net	b14ea21c	found	Palette mkII Rev E netlist b14ea21c
+S2	project	PALETTE/DECISIONS.md + STRIP_PLAN.md	audit	2026-12-15	DECISIONS.md	a314427c	found	0 dBFS = +18 dBu, slot = line -6 dB (THAT1256)
+S3	designer-forum	DIYRE Colour Palette mkII Rev E	audit	2026-12-15	DECISIONS.md	a314427c	found	DIYRE Colour Designer Toolkit +/-16V rail spec
+S4	build-thread	Palette mkII Rev E pot loading Zmod	audit	2026-12-15	DECISIONS.md	a314427c	found	VR x.2 pot divider 15.4k..22.8k verified
+S5	bench	DSP/p4b/palette.h linear gain/trim check	audit	2026-12-15	../DSP/p4b/palette.h	9f013b13	found	37 constants synced, 0 mismatch
+S6	patent	DIYRE Colour open format	search	2026-12-15	-	-	none	Open-source DIYRE Colour format
+S7	datasheet	THAT1256 + onsemi NE5532-D	audit	2026-12-15	../MOJO/ref/onsemi_NE5532-D_rev2_2013.pdf	63f13afd	found	Line receiver -6 dB & op-amp +/-14 V swing @ +/-16 V

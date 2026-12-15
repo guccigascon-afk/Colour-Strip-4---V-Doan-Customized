@@ -1,0 +1,9 @@
+# sources/search_log.tsv — one row per source class searched
+# id	class	target	act	date	evidence	sha256	result	note
+S1	repo	TONELOC/ref/M62V_guide_en-US.pdf + toneloc_1.0_bom.txt	audit	2026-12-15	ref/M62V_guide_en-US.pdf	b2388a1d	found	Shure M62V schematic p.6 & Toneloc 1.0 BOM
+S2	project	TONELOC/DECISIONS.md + GAPMAP.md	audit	2026-12-15	DECISIONS.md	b5ac9b5c	found	TL_R4 1892b2b6 + Block 7 CGD=782pF root-cause fix
+S3	designer-forum	diyrecordingequipment.com/products/toneloc-level-loc-compressor-colour	fetch	2026-12-15	https://www.diyrecordingequipment.com/products/toneloc-level-loc-compressor-colour	-	found	DIYRE Toneloc mkII page (FST=original, SLO slower, no FR/HD test level published)
+S4	build-thread	tonecraftaudio.com/toneloc	fetch	2026-12-15	http://www.tonecraftaudio.com/toneloc	-	found	Tonecraft Audio Toneloc mk2 product page (no schematic published)
+S5	bench	TONELOC/ref/Toneloc-Harmonic-Distortion.png + ngspice 39 TL_R4	audit	2026-12-15	spice/out/static_TL_R4_clean.csv	a431f577	found	DIYRE HD plot (-23 dBc) & ngspice TL_R4 clean 2N5458 sweep
+S6	patent	Shure M62V Level-Loc 1968/1976	fetch	2026-12-15	https://pubs.shure.com/guide/M62V/en-US	-	found	Shure M62V official manual specs: attack 500us, recovery 700ms, THD<=3%
+S7	datasheet	onsemi 2N5457-D.PDF Rev.6 p.3 + PSpice J2N5458	audit	2026-12-15	ref/onsemi_2n5457-d.pdf	d547280c	found	Ciss typ 4.5pF/max 7.0pF, Crss typ 1.5pF/max 3.0pF; exposed bogus Central CGD=782.34pF

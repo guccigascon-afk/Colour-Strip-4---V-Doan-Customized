@@ -1,0 +1,3 @@
+# id	metric	role	cond	in_dbu	target	tol	src_id	grade	note
+T01	gr_db	holdout	f=1000;lo=-34	-10	-10.3	3.0	m62v_manual	datasheet	Brick-wall limiting above threshold (DIYRE 10-30 dB GR)
+T02	h2_dbc	holdout	f=1000	-14	-23.0	3.0	m62v_manual	bench	DIYRE Toneloc Harmonic Distortion plot (~-23 dBc)

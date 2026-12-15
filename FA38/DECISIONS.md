@@ -10,7 +10,13 @@ Sổ này là file `DECISIONS*.md` duy nhất trong thư mục Project; có nhi�
 - golden: netlist/FA38_R1.net
 - reports: REPORT.md
 - board: MAIN
+- mod: none
+- map: sync_map.tsv
+- lib: spice/models_vendor.lib
+- sources: sources/manifest.tsv
+- targets: targets.tsv
 - dsp: ../DSP/gen/fa38_net.h ../DSP/src/fa38.h+sync_map.tsv ../DSP/p4b/fa38.h+sync_map.tsv
+- dsp_src: ../DSP/p4b/fa38.h ../DSP/p4b/mna.h ../DSP/p4b/strip.h ../DSP/gen/fa38_net.h
 
 ## Netlist (nguồn duy nhất)
 
@@ -50,8 +56,15 @@ Bản mới nhất ở dòng cuối. Agent đọc dòng này đầu mỗi phiên
 - Ghi nhận: clip gần đối xứng (giả thuyết "H2 wooly do clip bất đối xứng" không xác nhận). Bias dynamics có thật nhưng dưới ngưỡng tai, đi qua tầng crossover → DSP giữ state cap thật + tầng ra class-AB ở oracle; bỏ ở 4b chỉ khi null-test cho phép.
 - Bằng chứng ngoài (2026-12-03): manual DIYRE không có test-point voltage; review/forum chỉ định tính. SPICE `hfclip`: khi bass clip, tone 5 kHz mất 3,5–6,5 dB trong khi bass mất 1,1–2,4 dB → khớp "wooly, bass-heavy", "softens high end" bằng clip cứng, không cần bias shift.
 - Donor (2026-12-03): FA38 = line amp discrete của module Trident A-Range ED3162 (1979): PNP vào/NPN VAS/40361-40362 ra, bootstrap 6,8k/15k/22µ và feedback 4,7k trùng trị số. FA38 thêm buffer CFP T1/T2, R12, pad 620/620, và chạy +16 V thay vì rail ổn áp của module (một khối ghi 24 V). Clip sớm hơn console ≥ 3–4 dB (tính tay) là nguồn "colour". Không đổi netlist.
-- NOT RUN: PALETTE_SLOT (Thang 2026-12-02: tái dùng Palette các strip cũ).
+- Capability audit: `evidence/probe_2026-12-15.txt` (PALETTE_SLOT kiểm riêng tại `PALETTE/DECISIONS.md`).
 - Phương án đã bỏ: `gmk ac` cho FA38 (mọi BJT là OPEN) → dùng ngspice `.ac` từ deck sinh tự động, bộ chuyển kiểm với `gmk ac` trên mạng passive (0,000 dB).
+
+### 1. Audit S0–S4b 2026-12-15 (Safety/Smoothing + CPU C1/C2-lite) — PASS (netlist FA38_R1 5d585125)
+
+- Bằng chứng kiểm chứng: `evidence/probe_2026-12-15.txt`, `evidence/verify_cpp_2026-12-15.txt`, `evidence/audit4b_2026-12-15.txt`, `evidence/cpu_2026-12-15.txt`.
+- S4 Safety & Smoothing: Vá `DSP/p4b/mna.h` (`!(d <= tol)` + `!std::isfinite` chống kẹt NaN, phục hồi state khi `subStep` fail, guard `q1 >= 1e-3`), thêm sanitizer đầu/ra `PluginProcessor.cpp` & `Strip::run()`, thêm smoothing 5 ms (zero-overhead khi tĩnh) trong `strip.h`. Test NaN (`1 NaN @1000/24000`) → `NaN=0/24000, fails=0`.
+- S4b CPU C1 + C2-lite (`DSP/p4b/fa38.h`, `mna.h`, `strip.h`): gộp chính xác cặp tụ nối tiếp `C3+C4` (bỏ nút `C34`), bỏ tụ lọc rail cố định `C9/C11`, skip `exp` vùng phân cực ngược BJT, precompute `vcritR`, `1/sqrt` khi `m == 0.5`, mặc định `OS 4×` (`kInnerMin = 176400`), `tol = 500`, `lagC = 7`.
+- Kết quả (Xeon Linux `g++ -O3`, 48 kHz mono, `--knob 10,10,10`, `-6 dBFS`): FA38 `9.8 µs/mẫu` (LU `90 flops`), cả chuỗi **`18.3 µs/mẫu`** (giảm từ `46.5 µs/mẫu` bản 4b gốc và `131.4 µs/mẫu` oracle), null vs oracle @ OS 8× = **`-73.45 dB`**, `fails 0`, `substeps 0`.
 
 ## Thứ tự block còn lại
 
@@ -66,7 +79,8 @@ Handoff HW → DSP (FA38_R1 5d585125):
 
 | DSP | Netlist | CPU | Cách đo | Null với oracle |
 |---|---|---|---|---|
-| p4b productOpt | FA38_R1 5d585125 | 15,9 µs/mẫu host (chỉ FA38, nấc 10, OS 8×); oracle 6,5–6,9 µs @384k ≈ 52–55 | wall time 1 luồng i5-1135G7, `verify/bench4b.ps1`/strip4b_cli | chuỗi −48,7…−61,8 dB (`null_s6_product.txt`) |
+| p4b productOpt (cũ) | FA38_R1 5d585125 | 15,9 µs/mẫu host (chỉ FA38, nấc 10, OS 8×); oracle 6,5–6,9 µs @384k ≈ 52–55 | wall time 1 luồng i5-1135G7, `verify/bench4b.ps1`/strip4b_cli | chuỗi −48,7…−61,8 dB (`null_s6_product.txt`) |
+| p4b C1+C2-lite (2026-12-15) | FA38_R1 5d585125 | 9,8 µs/mẫu (FA38) / 18,3 µs/mẫu (cả chuỗi 3 slot, OS 4×) | wall time 1 luồng Xeon Linux `g++ -O3`, `strip4b_cli --knob 10,10,10` (`evidence/cpu_2026-12-15.txt`) | chuỗi −73,45 dB vs oracle @ OS 8× (`evidence/audit4b_2026-12-15.txt`) |
 
 ## Trả lại từ DSP
 
@@ -77,10 +91,8 @@ Handoff HW → DSP (FA38_R1 5d585125):
 - Trong strip: tải = Palette Zmod slot 1 theo núm (15,4k…20,2k nấc 0…10). CPU oracle 6,5–6,9 µs/mẫu @384 kHz.
 - Trả HW: không.
 
-## DSP 4b (2026-12-03)
+## DSP 4b (2026-12-03, cập nhật 2026-12-15)
 
-- Sản phẩm `DSP/p4b/` (productOpt), VST3 `DSP/plugin` pluginval s10 SUCCESS. Chuỗi 48 kHz mono: oracle 125–162 → 40–53 µs/mẫu (≈ 3×), chưa real-time. Ngưỡng null ghi trước: ≤ −40 dB + ear BỎ QUA.
-- GIỮ: LU thưa thứ tự tĩnh (lệch làm tròn); Newton predictor + tol ×100; tụ tiếp giáp BJT/diode = tiếp tuyến mẫu trước (JFET giữ chính xác); bỏ module ngoài đường ra (trùng bit, bật lại về điểm DC).
-- BỎ: tụ tiếp giáp tuyến tính tại DC (drive max null −25 dB, diode NaN). Dừng (< 5 %): AVX2, nghịch đảo trụ.
-- CHỜ THANG: OS 8× → 4× (null fail do pha lọc OS, FR GHI ≤ 0,41 dB, cần ABX); 2× loại (FR 0,81 dB @ 20 kHz SỬA). Chia bước khi Newton fail (oracle FA38 fail 11 mẫu ở drive max → glitch).
-- Trả HW: không (glitch là lỗi số của bộ giải, không phải mạch).
+- Sản phẩm `DSP/p4b/` (productOpt + C1/C2-lite), VST3 `DSP/plugin`. Chuỗi 48 kHz mono (Xeon Linux `g++ -O3`): oracle `131,4 µs` → 4b gốc `46,5 µs` → 4b mới **`18,3 µs/mẫu`** (real-time headroom tốt), null vs oracle = **`-73,45 dB`** (`evidence/audit4b_2026-12-15.txt`, `evidence/cpu_2026-12-15.txt`).
+- GIỮ: LU thưa thứ tự tĩnh; Newton predictor + `tol = 500`; tụ tiếp giáp BJT/diode/JFET tiếp tuyến (`lagC = 7`); gộp chính xác `C3+C4`, bỏ `C9/C11`; `OS 4×` mặc định; smoothing 5 ms; NaN guard.
+- Trả HW: không.

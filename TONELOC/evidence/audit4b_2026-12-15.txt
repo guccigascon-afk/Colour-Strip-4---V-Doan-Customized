@@ -1,0 +1,5 @@
+# dsp sha256 ../DSP/gen/tl_net.h=b2b2053b ../DSP/p4b/mna.h=6f08737e ../DSP/p4b/strip.h=6001c7c9 ../DSP/p4b/toneloc.h=cae9f7f9 spice/models_m62v_fit.lib=b4d7ad06
+# DSP 4b Audit 2026-12-15
+NaN torture test (1 NaN @ sample 1000 / 24000): NaN total = 0/24000, fails = 0, fallback = 0
+Smoothing: 5 ms one-pole on G/w/T/eng/master (zero-overhead settled fast-path)
+pluginval --strictness-level 10 --validate-in-process (V-Strip Colour.vst3): SUCCESS

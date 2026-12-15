@@ -30,8 +30,8 @@ inline constexpr double kQ2907_IS = 15.294e-15, kQ2907_BF = 297.85, kQ2907_NF = 
     kQ2907_NK = 0.97918, kQ2907_CJE = 33.186e-12, kQ2907_VJE = 0.8716, kQ2907_MJE = 0.40799, kQ2907_CJC = 15.649e-12, kQ2907_VJC = 0.56868,
     kQ2907_MJC = 0.3619;
 // ---- 2N5458 PROXY (card Central 2N5457) + FIT Block 1 (spice/models_m62v_fit.lib): G1 UNVERIFIED, lớp target-fit
-inline constexpr double kJ5458_VTO = -4.1, kJ5458_BETA = 3.569e-4, kJ5458_LAMBDA = 883.30e-6, kJ5458_IS = 783.14e-18, kJ5458_RD = 60.461,
-    kJ5458_RS = 60.461, kJ5458_CGS = 5.3953e-12, kJ5458_CGD = 782.34e-12, kJ5458_PB = 0.3905;
+inline constexpr double kJ5458_VTO = -4.1, kJ5458_BETA = 3.569e-4, kJ5458_LAMBDA = 883.30e-6, kJ5458_IS = 783.14e-18, kJ5458_RD = 1.0,
+    kJ5458_RS = 1.0, kJ5458_CGS = 4.5e-12, kJ5458_CGD = 3.0e-12, kJ5458_PB = 0.5;
 // ---- 2N5458 proxy chưa fit (typ datasheet, models_m62v.lib): giá trị khi TẮT lớp target-fit
 inline constexpr double kJ5458typ_VTO = -4.282, kJ5458typ_BETA = 3.272e-4;
 

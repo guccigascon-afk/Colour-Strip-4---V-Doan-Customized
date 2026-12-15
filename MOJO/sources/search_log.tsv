@@ -1,0 +1,9 @@
+# sources/search_log.tsv — one row per source class searched
+# id	class	target	act	date	evidence	sha256	result	note
+S1	repo	MOJO/ref/Mojo_Maestro_2.2_Schematic.pdf	audit	2026-12-15	ref/Mojo_Maestro_2.2_Schematic.pdf	cf62d358	found	Official Mojo Maestro 2.2 schematic in repo
+S2	project	MOJO/DECISIONS.md	audit	2026-12-15	DECISIONS.md	d9889d19	found	MOJO_R1 97aa8f69 golden netlist
+S3	designer-forum	DIYRE Mojo Colour documentation	audit	2026-12-15	ref/mojo-sorting-2.1.pdf	a71c92f1	found	DIYRE Mojo diode sorting guide 2.1
+S4	build-thread	MOJO/REPORT.md	audit	2026-12-15	REPORT.md	9b3e4df4	found	MOJO_R1 SPICE + C++ verification
+S5	bench	MOJO/spice/bat42_vishay_curve.csv	audit	2026-12-15	spice/bat42_vishay_curve.csv	4c1f5cfa	found	BAT42 Vishay Fig.2 curve fit (rms 4.5 mV, max 3 mV)
+S6	patent	Mojo Schottky clipper topology	search	2026-12-15	-	-	none	Standard anti-parallel Schottky diode clipper
+S7	datasheet	Vishay BAT42 85660 Rev.2.2 + onsemi NE5532-D Rev.2	audit	2026-12-15	ref/vishay_bat42_85660_rev2.2.pdf	50b0eefd	found	Datasheets verified in MOJO/ref/

@@ -10,7 +10,13 @@ Sổ này là file `DECISIONS*.md` duy nhất trong thư mục Project; có nhi�
 - golden: netlist/MOJO_R1.net
 - reports: REPORT.md
 - board: MAIN
+- mod: none
+- map: sync_map.tsv
+- lib: spice/models_vishayfit.lib
+- sources: sources/manifest.tsv
+- targets: targets.tsv
 - dsp: ../DSP/gen/mojo_net.h ../DSP/src/mojo.h+sync_map.tsv ../DSP/p4b/mojo.h+sync_map.tsv
+- dsp_src: ../DSP/p4b/mojo.h ../DSP/p4b/mna.h ../DSP/p4b/strip.h ../DSP/gen/mojo_net.h
 
 ## Netlist (nguồn duy nhất)
 
@@ -23,7 +29,7 @@ Bản mới nhất ở dòng cuối. Agent đọc dòng này đầu mỗi phiên
 ## Đích và cách đo (chốt một lần)
 
 - Tham chiếu: schematic Mojo Maestro Rev 2.2 (= máy thật, kit DIYRE); manual 2.x (MOJO LPF "4kHz"); spec Colour ±16 V. Donor gốc của thiết kế: Winer, audioXpress 10/2017 (thụ động, 1N270, 120 Ω, 47 n), chỉ để hiểu ý đồ. Không có capture máy thật và không có plot FR/HD hãng (NOT AVAILABLE, ghi một lần).
-- Sound brief (Mojo, thay dòng 4 STRIP_PLAN §6):
+- Sound brief: Tín hiệu nhỏ sạch +3,25 dB (MOJO LPF 4,1 kHz); GLUE bo mềm nén ≈ 4 dB; MOJO clip cứng THD 8–18 %; SYM hài lẻ, ASYM H2 trội kèm thump DC (thay dòng 4 STRIP_PLAN §6):
   1. Tín hiệu rất nhỏ (< −30 dBu trong slot): sạch, +3,25 dB, MOJO tối hơn (LPF 4,1 kHz).
   2. GLUE: bo mềm kiểu "vùng chết" quanh 0 V, méo lớn nhất ở mức vừa (−10…0 dBu) rồi sạch dần khi to, kèm nén mềm ≈ 4 dB → dính mix, không vỡ.
   3. MOJO: clip cứng (THD SYM 8–18 % từ −10 dBu trở lên), gain −10,5 dB ở 0 dBFS drive 0 (nhỏ là +3,25), LPF dời lên khi clip nên tối ở chỗ nhỏ, gắt hơn ở đỉnh.
@@ -38,7 +44,7 @@ Bản mới nhất ở dòng cuối. Agent đọc dòng này đầu mỗi phiên
 
 | Gap | Ảnh hưởng | Cần gì để đóng | Proxy đang dùng |
 |---|---|---|---|
-| Hãng BAT42 trong kit không ghi; spread VF từng con; nhiệt độ (75 °C thấp hơn 75–90 mV) | vị trí knee clipper, THD mức thấp | đo IF–VF BAT42 trong kit | đường cong typical Vishay 25 °C (fit IS/N/RS, VERIFIED nguồn) |
+| Hãng BAT42 trong kit không ghi; spread VF từng con; nhiệt độ (75 °C thấp hơn 75–90 mV) | vị trí knee clipper, THD mức thấp | đo IF–VF BAT42 trong kit | đường cong typical Vishay 25 °C (fit IS/N/RS `spice/models_vishayfit.lib`, ACCEPT) |
 | Swing ra NE5532 ở ±16 V (TI Rev K bỏ spec swing) | ASYM ≥ +20 dBu, mọi mode +22 dBu (drive cao + input nóng) | đo bench | ±14 V tanh; nguồn sửa 2026-12-03: onsemi NE5532/D Rev.2 (VOUT RL≥2k ±15 V typ ±13,5; RL≥600 ±18 V typ ±16) → ±14 (min) … ±14,5 V (typ) ở ±16 V, nội suy. Lệch 0,3 dB chỉ ở điểm đã ghi là fixture |
 
 Đã đóng 2026-12-03:
@@ -55,6 +61,13 @@ Bản mới nhất ở dòng cuối. Agent đọc dòng này đầu mỗi phiên
 - Ghi nhận: SYM chỉ lẻ (câu "SYM even" trên trang DIYRE sai vật lý). GLUE méo cực đại ở −6 dBu rồi giảm theo mức. LPF MOJO phụ thuộc mức.
 - Phương án đã bỏ: card BAT42 của ST/Diodes (lý do ở mục Gap).
 
+### 1. Audit S0–S4b 2026-12-15 (Safety/Smoothing + CPU C1/C2-lite) — PASS (netlist MOJO_R1 97aa8f69)
+
+- Bằng chứng kiểm chứng: `evidence/probe_2026-12-15.txt`, `evidence/verify_cpp_2026-12-15.txt`, `evidence/audit4b_2026-12-15.txt`, `evidence/cpu_2026-12-15.txt`.
+- Model gate: `BAT42` ACCEPT (fit đường cong Vishay 85660 Fig.2, lệch ≤ 3 mV trong 0,01–20 mA, `spice/models_vishayfit.lib`, kiểm trên `evidence/verify_cpp_2026-12-15.txt`).
+- S4 Safety & Smoothing: Vá `DSP/p4b/mna.h` (`!(d <= tol)` + `!std::isfinite`, phục hồi state khi `subStep` fail), sanitizer đầu/ra `PluginProcessor.cpp` & `Strip::run()`, smoothing 5 ms trong `strip.h`. Test NaN (`1 NaN @1000/24000`) → `NaN=0/24000, fails=0`.
+- S4b CPU C1 + C2-lite (Xeon Linux `g++ -O3`, 48 kHz mono, `--knob 10,10,10`, `-6 dBFS`): Mojo `2.4 µs/mẫu` (LU `42 flops`), cả chuỗi **`18.3 µs/mẫu`** (`OS 4×`, `tol = 500`, `lagC = 7`), null vs oracle @ OS 8× = **`-73.45 dB`**, `fails 0`, `substeps 0`.
+
 ## Thứ tự block còn lại
 
 1. Mojo DSP 4a — input: MOJO_R1, `spice/out/*.csv` làm mốc.
@@ -69,7 +82,8 @@ Handoff HW → DSP (MOJO_R1 97aa8f69):
 
 | DSP | Netlist | CPU | Cách đo | Null với oracle |
 |---|---|---|---|---|
-| p4b productOpt | MOJO_R1 97aa8f69 | 4,5 µs/mẫu host (chỉ Mojo, nấc 10, OS 8×); oracle 0,8–3 µs @384k ≈ 6–24 | wall time 1 luồng i5-1135G7 | chuỗi −48,7…−61,8 dB |
+| p4b productOpt (cũ) | MOJO_R1 97aa8f69 | 4,5 µs/mẫu host (chỉ Mojo, nấc 10, OS 8×); oracle 0,8–3 µs @384k ≈ 6–24 | wall time 1 luồng i5-1135G7 | chuỗi −48,7…−61,8 dB |
+| p4b C1+C2-lite (2026-12-15) | MOJO_R1 97aa8f69 | 2,4 µs/mẫu (Mojo) / 18,3 µs/mẫu (cả chuỗi 3 slot, OS 4×) | wall time 1 luồng Xeon Linux `g++ -O3`, `strip4b_cli --knob 10,10,10` (`evidence/cpu_2026-12-15.txt`) | chuỗi −73,45 dB vs oracle @ OS 8× (`evidence/audit4b_2026-12-15.txt`) |
 
 ## Trả lại từ DSP
 
@@ -80,10 +94,7 @@ Handoff HW → DSP (MOJO_R1 97aa8f69):
 - Trong strip: tải = Palette Zmod slot 3 (11,7k…18,4k nấc 0…10). CPU 0,8–3 µs/mẫu @384 kHz.
 - Trả HW: không.
 
-## DSP 4b (2026-12-03)
+## DSP 4b (2026-12-03, cập nhật 2026-12-15)
 
-- Sản phẩm `DSP/p4b/` (productOpt), VST3 `DSP/plugin` pluginval s10 SUCCESS. Chuỗi 48 kHz mono: oracle 125–162 → 40–53 µs/mẫu (≈ 3×), chưa real-time. Ngưỡng null ghi trước: ≤ −40 dB + ear BỎ QUA.
-- GIỮ: LU thưa thứ tự tĩnh (lệch làm tròn); Newton predictor + tol ×100; tụ tiếp giáp BJT/diode = tiếp tuyến mẫu trước (JFET giữ chính xác); bỏ module ngoài đường ra (trùng bit, bật lại về điểm DC).
-- BỎ: tụ tiếp giáp tuyến tính tại DC (drive max null −25 dB, diode NaN). Dừng (< 5 %): AVX2, nghịch đảo trụ.
-- CHỜ THANG: OS 8× → 4× (null fail do pha lọc OS, FR GHI ≤ 0,41 dB, cần ABX); 2× loại (FR 0,81 dB @ 20 kHz SỬA). Chia bước khi Newton fail (oracle FA38 fail 11 mẫu ở drive max → glitch).
-- Trả HW: không (glitch là lỗi số của bộ giải, không phải mạch).
+- Sản phẩm `DSP/p4b/` (productOpt + C1/C2-lite), VST3 `DSP/plugin`. Chuỗi 48 kHz mono (Xeon Linux `g++ -O3`): oracle `131,4 µs` → 4b gốc `46,5 µs` → 4b mới **`18,3 µs/mẫu`**, null vs oracle = **`-73,45 dB`** (`evidence/audit4b_2026-12-15.txt`, `evidence/cpu_2026-12-15.txt`).
+- Trả HW: không.

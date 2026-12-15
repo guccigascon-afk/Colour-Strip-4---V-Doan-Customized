@@ -31,7 +31,7 @@ int main(int argc, char** argv) {
   const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
   FILE* f = std::fopen(argv[3], "wb"); std::fwrite(out.data(), 8, out.size(), f); std::fclose(f);
   const auto& s = st.sol();
-  std::fprintf(stderr, "os %dx | G %.4f %.4f %.4f | w %.4f %.4f %.4f | Zmod %.0f %.0f %.0f | T %.4f | %.1f us/sample host | fails %ld | fallback %ld | LU flops fa %ld tl %ld mj %ld | weak %d %d %d | Newton %.2f it/module/inner | fails fa %ld tl %ld mj %ld | substeps %ld\n", st.oversample(),
+  std::fprintf(stderr, "os %dx | G %.4f %.4f %.4f | w %.4f %.4f %.4f | Zmod %.0f %.0f %.0f | T %.4f | %.1f us/sample host | fails %ld | fallback %ld | LU flops fa %ld tl %ld mj %ld | weak %d %d %d | Newton %.2f it/module/inner | fails fa %d tl %d mj %d | substeps %ld\n", st.oversample(),
                s.G[0], s.G[1], s.G[2], s.w[0], s.w[1], s.w[2], s.Zmod[0], s.Zmod[1], s.Zmod[2], s.T, 1e6 * sec / (double)in.size(), st.fails(), st.fallbacks(), st.mFa().c.luFlops(), st.mTl().c.luFlops(), st.mMj().c.luFlops(), st.mFa().c.weakPivots(), st.mTl().c.weakPivots(), st.mMj().c.weakPivots(), st.itersPerInner((long)in.size()), st.mFa().c.failCount(), st.mTl().c.failCount(), st.mMj().c.failCount(), st.mFa().c.subSteps() + st.mTl().c.subSteps() + st.mMj().c.subSteps());
 #ifdef MNA_PROF
   { double tot = 0; for (auto v : mna::gProf) tot += (double)v; const char* nm[5] = {"stamp", "solve", "conv", "-", "accept"};

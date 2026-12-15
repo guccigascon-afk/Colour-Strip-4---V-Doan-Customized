@@ -1,0 +1,3 @@
+# sources/manifest.tsv — Gear Mod Kit WP1 source ledger (do not package sources/ binaries into releases)
+# id	kind	target	date	sha256	page	note
+vishay_bat42_85660	file	ref/vishay_bat42_85660_rev2.2.pdf	2026-12-15	50b0eefd0a7b63a0	Fig.2	Vishay BAT42 datasheet 85660 Rev.2.2 Fig.2 forward IV curve

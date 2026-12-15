@@ -31,8 +31,8 @@ inline constexpr double kQ2907_IS = 15.294e-15, kQ2907_BF = 297.85, kQ2907_NF = 
     kQ2907_NK = 0.97918, kQ2907_CJE = 33.186e-12, kQ2907_VJE = 0.8716, kQ2907_MJE = 0.40799, kQ2907_CJC = 15.649e-12, kQ2907_VJC = 0.56868,
     kQ2907_MJC = 0.3619;
 // ---- 2N5458 PROXY (card Central 2N5457) + FIT Block 1 (spice/models_m62v_fit.lib): G1 UNVERIFIED, lớp target-fit
-inline constexpr double kJ5458_VTO = -4.1, kJ5458_BETA = 3.569e-4, kJ5458_LAMBDA = 883.30e-6, kJ5458_IS = 783.14e-18, kJ5458_RD = 60.461,
-    kJ5458_RS = 60.461, kJ5458_CGS = 5.3953e-12, kJ5458_CGD = 782.34e-12, kJ5458_PB = 0.3905;
+inline constexpr double kJ5458_VTO = -4.1, kJ5458_BETA = 3.569e-4, kJ5458_LAMBDA = 883.30e-6, kJ5458_IS = 783.14e-18, kJ5458_RD = 1.0,
+    kJ5458_RS = 1.0, kJ5458_CGS = 4.5e-12, kJ5458_CGD = 3.0e-12, kJ5458_PB = 0.5;
 // ---- 2N5458 proxy chưa fit (typ datasheet, models_m62v.lib): giá trị khi TẮT lớp target-fit
 inline constexpr double kJ5458typ_VTO = -4.282, kJ5458typ_BETA = 3.272e-4;
 
@@ -44,7 +44,7 @@ inline mna::JfetCard card2N5458(bool fit) {
 
 struct Toneloc {
   mna::Circuit c; mna::Circuit::Snap s0[2]; mna::Opt opt;
-  int IN = 0, DS = 0, OUT_E = 0, CTL = 0, src = 0, slo = 0; bool dcOk = false, sloOn = false; double gio = 1.0;
+  int IN = 0, DS = 0, OUT_E = 0, CTL = 0, src = 0, slo = 0; bool dcOk = false, sloOn = false; double gio = 1.0, padScale = 1.0;
 
   // fit: lớp target-fit 2N5458 (Vp 4,1 V fit) bật; ioGain: TL_IO_GAIN bật (tắt = 0 dB, thấy gain thô của lõi)
   void build(double fs, bool fit = true, bool ioGain = true) {
@@ -52,19 +52,19 @@ struct Toneloc {
     c = Circuit(); c.setLinJunctionCaps(opt.linJ);
     gio = ioGain ? std::pow(10.0, kTlIoGainDb / 20.0) : 1.0;
     const int AP = c.fixedNode(kVa), VM = c.fixedNode(-kVee), G0 = GND;
-    IN = c.node(); const int BP = c.node(), INP = c.node(), NA = c.node(), IN2 = c.node(), G9 = c.node(), S = c.node();
-    const int NC1 = c.node(), B1 = c.node(), B2 = c.node(), OUT1 = c.node(); DS = c.node(); OUT_E = c.node();
+    const int BP = c.node(), NA = c.node(), IN2 = c.node(), G9 = c.node(), S = c.node();
+    const int NC1 = c.node(), B1 = c.node(), B2 = c.node(), OUT1 = c.node(); DS = c.node(); OUT_E = DS;
     const int SCI = c.node(), SC1 = c.node(), NFB = c.node(), N3 = c.node(), B4 = c.node(), C4 = c.node(), E4 = c.node();
     const int B5 = c.node(), C5 = c.node(), E5 = c.node(), B6 = c.node(), E6 = c.node(), B7 = c.node(), E7 = c.node(); CTL = c.node();
     const int SLO = c.node();
-    // --- nguồn nội bộ
+    IN = NA;
+    // --- nguồn nội bộ (C_A giữa AP và G0 cố định -> bỏ)
     c.R(AP, BP, net::R_AB);
-    c.C(AP, G0, net::C_A);                      // hai đầu cố định -> không ảnh hưởng
     c.C(BP, G0, net::C_B);
-    // --- gain cell
-    c.R(IN, INP, net::R_PADS);
-    c.R(INP, G0, net::R_PADG);
-    c.R(INP, NA, net::R_IN);
+    // --- gain cell: Thevenin tương đương chính xác cho kRsrc + R_PADS + R_PADG + R_IN -> NA (bỏ 2 nút tuyến tính IN, INP)
+    const double rSrcPad = kRsrc + net::R_PADS;
+    padScale = net::R_PADG / (rSrcPad + net::R_PADG);
+    const double rThIn = net::R_IN + (rSrcPad * net::R_PADG) / (rSrcPad + net::R_PADG);
     c.C(NA, IN2, net::C_IN);
     c.J(IN2, G9, S, card2N5458(fit));           // Q9 NJF D=IN2 G=G9 S=S
     c.R(IN2, S, net::R_DS);
@@ -72,7 +72,7 @@ struct Toneloc {
     c.R(BP, S, net::R_SB);
     c.R(S, G0, net::R_SG);
     c.C(S, G0, net::C_S);
-    // --- main amp Q1/Q2
+    // --- main amp Q1/Q2 (OUT_E hở mạch = DS, bỏ nút treo OUT_E)
     c.C(IN2, B1, net::C_C1);
     c.R(BP, NC1, net::R_CC);
     c.R(NC1, B1, net::R_B1);
@@ -83,7 +83,6 @@ struct Toneloc {
     c.C(OUT1, B1, net::C_FB);
     c.R(OUT1, G0, net::R_E2);
     c.C(OUT1, DS, net::C_O);
-    c.R(DS, OUT_E, net::R_E);
     // --- sidechain: pad + IC1.A (hyp C)
     c.R(DS, SCI, net::R_SCS);
     c.R(SCI, G0, net::R_SCG);
@@ -118,7 +117,7 @@ struct Toneloc {
     c.C(CTL, G0, net::C_REL);
     c.C(CTL, SLO, net::C_SLO);
     // --- fixture
-    src = c.Vin(IN, kRsrc);
+    src = c.Vin(IN, rThIn);
     slo = c.G(SLO, G0, 1.0 / kRshunt);          // jumper SLO->0V: hở (FST) mặc định
     c.leak(kRshunt);
     (void)VM;
@@ -130,14 +129,14 @@ struct Toneloc {
     // 4b: học thứ tự trụ LU thưa trên cả hai vị trí jumper, rồi trả về điểm làm việc DC (FST)
     c.learnBegin(8);
     for (int m = 1; m >= 0; --m) { c.setSwitch(slo, m ? 1.0 / kRswOn : 1.0 / kRshunt); c.load(s0[m]);
-      c.learnDrive([this](double v) { c.setInput(src, v); }, fs, kLearnAmp, kLearnSec); }
+      c.learnDrive([this](double v) { c.setInput(src, v * padScale); }, fs, kLearnAmp, kLearnSec); }
     c.learnEnd(); c.setNewton(opt.pred, opt.tol); c.setSubstep(opt.sub); c.setLagCaps(opt.lagC); c.load(s0[0]); c.clearCounters();
   }
   void setSlo(bool on) { if (on != sloOn) { sloOn = on; c.setSwitch(slo, on ? 1.0 / kRswOn : 1.0 / kRshunt); } }
   void reset() { c.load(s0[sloOn ? 1 : 0]); }
   void setFit(bool fit) { c.setJfetCard(0, card2N5458(fit)); }   // 4b: lớp target-fit bật/tắt RT (điểm DC giữ theo lúc build)
   inline double proc(double vin) {
-    c.setInput(src, vin); c.step();
+    c.setInput(src, vin * padScale); c.step();
     const double y = gio * c.v(OUT_E);
     return y > kVsat ? kVsat : (y < -kVsat ? -kVsat : y);   // I/O NE5532 (TL_IO_GAIN) swing
   }

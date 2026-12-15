@@ -1,0 +1,3 @@
+# sources/manifest.tsv — Gear Mod Kit WP1 source ledger (do not package sources/ binaries into releases)
+# id	kind	target	date	sha256	page	note
+fa38_spec	file	ref/trident_arange_ED3162_input_line_amp.png	2026-12-15	23d1933f15c3d5ac	p.1	Reference spec for targets.tsv

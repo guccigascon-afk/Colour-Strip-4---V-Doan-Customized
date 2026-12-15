@@ -1,0 +1,66 @@
+# probe 2026-12-15 | Linux 6.12.105+ | python 3.11.2
+root: /working_dir/c_2b38fd4940e5b723/repo
+## session tools (as reported by the agent): (none reported)
+## command probes
+python3: /usr/bin/python3 | rc=0 | Python 3.11.2
+python: NOT FOUND (shutil.which -> None)
+ngspice: /usr/bin/ngspice | rc=0 | ****** / ** ngspice-39 : Circuit level simulation program
+g++: /usr/bin/g++ | rc=0 | g++ (Debian 12.2.0-14+deb12u1) 12.2.0 / Copyright (C) 2022 Free Software Foundation, Inc.
+clang++: NOT FOUND (shutil.which -> None)
+cmake: /usr/bin/cmake | rc=0 | cmake version 3.25.1 / 
+ninja: /usr/bin/ninja | rc=0 | 1.11.1
+pluginval: NOT FOUND (shutil.which -> None)
+git: /usr/bin/git | rc=0 | git version 2.39.5
+numpy (/usr/bin/python3 -I): OK
+scipy (/usr/bin/python3 -I): OK
+JUCE env: not set (JUCE_DIR/JUCE_PATH)
+JUCE: /working_dir/c_2b38fd4940e5b723/JUCE
+## tree grep: pluginval / .vst3 (names, then text)
+name: DSP/tools/pluginval/pluginval.exe
+name: DSP/tools/pluginval/pluginval_Windows.zip
+name: DSP/verify/out4b/V-Strip Colour.vst3_20261203T163857.811+1300.txt
+name: DSP/verify/out4b/V-Strip Colour.vst3_20261203T163930.434+1300.txt
+name: DSP/verify/out4b/pluginval_s10.err
+name: DSP/verify/out4b/pluginval_s10.log
+text: STRIP_PLAN.md (1 lines)
+text: DSP/REPORT.md (1 lines)
+text: DSP/plugin/README_plugin.md (1 lines)
+text: DSP/verify/out4b/V-Strip Colour.vst3_20261203T163857.811+1300.txt (50 lines)
+text: DSP/verify/out4b/V-Strip Colour.vst3_20261203T163930.434+1300.txt (50 lines)
+text: DSP/verify/out4b/pluginval_s10.log (50 lines)
+text: FA38/DECISIONS.md (1 lines)
+text: MOJO/DECISIONS.md (1 lines)
+text: TONELOC/DECISIONS.md (1 lines)
+text: gearmodkit/STATE.md (6 lines)
+text: gearmodkit/VDLTS500_0_1_6/DECISIONS.md (2 lines)
+text: gearmodkit/VDLTS500_0_1_6/HANDOFF_TS500.md (1 lines)
+text: gearmodkit/VDLTS500_0_1_6/README.md (1 lines)
+text: gearmodkit/VDLTS500_0_1_6/START_HERE.md (2 lines)
+text: gearmodkit/VDLTS500_0_1_6/run.py (1 lines)
+text: gearmodkit/VDL_COMP_DSP_Base_1_0_4/README.md (1 lines)
+text: gearmodkit/VDL_COMP_DSP_Base_1_0_4/VERIFICATION.json (1 lines)
+text: gearmodkit/VDL_COMP_DSP_Base_1_0_4/run.py (1 lines)
+text: gearmodkit/VDL_COMP_DSP_Base_1_0_4/start_here.md (1 lines)
+text: gearmodkit/VDL_SAT_DSP_Base_1_0_0/HANDOFF_SAT.md (1 lines)
+text: gearmodkit/VDL_SAT_DSP_Base_1_0_0/README.md (1 lines)
+text: gearmodkit/VDL_SAT_DSP_Base_1_0_0/VERIFICATION.json (1 lines)
+text: gearmodkit/VDL_SAT_DSP_Base_1_0_0/run.py (1 lines)
+text: gearmodkit/docs/AGENT_ERRORS.md (9 lines)
+text: gearmodkit/docs/AUDIT_BRIEF.md (3 lines)
+text: gearmodkit/docs/CHANGELOG.md (4 lines)
+text: gearmodkit/docs/HANDOFF.md (4 lines)
+text: gearmodkit/docs/USER_PROMPTS.md (1 lines)
+text: gearmodkit/docs/archive/AGENTS_0.13.8.md (2 lines)
+text: gearmodkit/docs/archive/AUDIT_REPORT_0.16.1_20261212.md (7 lines)
+text: gearmodkit/docs/archive/STATE_history_until_20261214.md (4 lines)
+text: gearmodkit/kit/AGENTS.md (1 lines)
+text: gearmodkit/kit/README.md (1 lines)
+text: gearmodkit/kit/stages/S4_dsp_product.md (3 lines)
+text: gearmodkit/kit/stages/S5_release_gate.md (2 lines)
+text: gearmodkit/kit/templates/CASE_STUDY.md (3 lines)
+text: gearmodkit/kit/tests/test_release_attacks.py (4 lines)
+text: gearmodkit/kit/tools/gmk_hooks.py (1 lines)
+text: gearmodkit/kit/tools/gmk/admin.py (14 lines)
+text: gearmodkit/kit/tools/gmk/gate.py (7 lines)
+text: gearmodkit/kit/tools/gmk/selftest.py (1 lines)
+text: gearmodkit/skills/gmk-dsp/SKILL.md (2 lines)
