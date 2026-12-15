@@ -1,0 +1,661 @@
+"""gmk.anchor — Layer 5 External Reality Anchor (`gmk.py anchor`).
+Evaluates netlist (ac / dk op / dk thd / dk gr) against sourced public bench targets (`targets.tsv`)
+with mandatory `holdout` rows and netlist/targets/DSP sha stamping."""
+import shlex, json, math, os, re, sys
+from gmk.core import (
+    json_schema_v1, usage_exit,
+    HERE, VERSION, dsp_stamp_line, find_ledger, gate_cfg, load_manifest, sha,
+)
+from gmk.ac import elaborate, reach, solve
+from gmk.dkcmd import dk_setup, dk_sweep, per_auto, thd_pct
+from gmk.spice import fixtures, gr_measure
+
+METRICS = {'thd_pct', 'thd_max_pct', 'gr_db', 'out_dbu', 'tau_atk_ms', 'tau_rel_ms', 'fr_db', 'tp_v', 'wav_null_db', 'wav_fr_db'}
+ROLES = {'fit', 'holdout'}
+GRADES = {'capture', 'ap_bench', 'service_manual', 'forum', 'spec_ceiling'}
+
+
+def _parse_cond(cond_str):
+    """Parse `;`-separated `key=val` condition tokens."""
+    out = {}
+    if not cond_str or cond_str.strip() == '-':
+        return out
+    for tok in cond_str.split(';'):
+        t = tok.strip()
+        if not t or t == '-':
+            continue
+        if '=' not in t:
+            out[t] = ''
+        else:
+            k, v = t.split('=', 1)
+            out[k.strip().lower()] = v.strip()
+    return out
+
+
+def parse_targets(path, root='.', manifest=None, kit_ledger=None):
+    """Parse targets.tsv -> (rows, errors). Enforces >=1 holdout row and src_id provenance."""
+    if not os.path.isfile(path):
+        return [], [f'targets file missing: {path}']
+    rows, errs = [], []
+    seen_ids = set()
+    for ln, raw in enumerate(open(path, encoding='utf-8', errors='replace'), 1):
+        l = raw.rstrip('\r\n')
+        if not l.strip() or l.lstrip().startswith('#'):
+            continue
+        c = [x.strip() for x in l.split('\t')]
+        if len(c) < 10:
+            errs.append(f'line {ln}: expected 10 tab-separated columns (id, metric, role, cond, in_dbu, target, tol, src_id, grade, note)')
+            continue
+        tid, metric, role, cond_s, in_s, tgt_s, tol_s, src_id, grade, note = c[:10]
+        if not tid or tid in seen_ids:
+            errs.append(f'line {ln}: missing or duplicate id {tid!r}')
+        seen_ids.add(tid)
+        if metric not in METRICS:
+            errs.append(f'{tid}: unknown metric {metric!r}')
+        if role not in ROLES:
+            errs.append(f'{tid}: role {role!r} must be fit or holdout')
+        if grade not in GRADES:
+            errs.append(f'{tid}: grade {grade!r} must be one of {sorted(GRADES)}')
+        try:
+            tgt = float(tgt_s)
+            if not math.isfinite(tgt):
+                errs.append(f'{tid}: non-finite target {tgt_s!r}')
+        except ValueError:
+            errs.append(f'{tid}: non-numeric target {tgt_s!r}')
+            tgt = 0.0
+        if metric == 'gr_db' and tgt > 0.0:
+            errs.append(f'{tid}: gr_db target must be <= 0 (gain reduction is negative dB, e.g. -4.2, got {tgt_s!r})')
+        t_chk = (tol_s or '-').strip()
+        if t_chk != '-':
+            t_body = t_chk[:-1] if t_chk.endswith('%') else t_chk
+            try:
+                t_val = float(t_body)
+                if not math.isfinite(t_val) or t_val < 0.0:
+                    errs.append(f'{tid}: tol {tol_s!r} must be finite >= 0')
+            except ValueError:
+                errs.append(f'{tid}: invalid tol {tol_s!r} (expected number, number%, or -)')
+        in_dbu = None
+        if in_s != '-':
+            try:
+                in_dbu = float(in_s)
+                if not math.isfinite(in_dbu):
+                    errs.append(f'{tid}: non-finite in_dbu {in_s!r}')
+            except ValueError:
+                errs.append(f'{tid}: non-numeric in_dbu {in_s!r}')
+        if metric in ('wav_null_db', 'wav_fr_db') and grade != 'capture':
+            errs.append(f'{tid}: metric {metric} requires grade=capture (got {grade!r})')
+        if metric in ('thd_pct', 'thd_max_pct', 'gr_db', 'out_dbu', 'tau_atk_ms', 'tau_rel_ms') and in_dbu is None:
+            errs.append(f'{tid}: metric {metric} requires numeric in_dbu')
+        cond_d = _parse_cond(cond_s)
+        for ck in ('f', 'ref_f', 'lo', 'pre', 'atk', 'rel'):
+            if ck in cond_d:
+                try:
+                    cv = float(cond_d[ck])
+                    if not math.isfinite(cv) or (ck in ('f', 'ref_f', 'pre', 'atk', 'rel') and cv <= 0.0):
+                        errs.append(f'{tid}: cond {ck}={cond_d[ck]!r} out of valid range')
+                except ValueError:
+                    errs.append(f'{tid}: non-numeric cond {ck}={cond_d[ck]!r}')
+        if not src_id or src_id == '-':
+            errs.append(f'{tid}: missing src_id')
+        elif (manifest is not None or kit_ledger is not None):
+            m_ok = (manifest and src_id in manifest) or (kit_ledger and src_id in kit_ledger)
+            if not m_ok:
+                errs.append(f'{tid}: src_id={src_id!r} not in sources/manifest.tsv (Project or kit)')
+        rows.append({
+            'id': tid, 'metric': metric, 'role': role, 'cond': cond_d,
+            'cond_raw': cond_s, 'in_dbu': in_dbu, 'target': tgt, 'tol_raw': tol_s,
+            'src_id': src_id, 'grade': grade, 'note': note,
+        })
+    if not rows:
+        errs.append('targets.tsv has 0 data rows')
+    elif not any(r['role'] == 'holdout' for r in rows):
+        errs.append('targets.tsv has 0 holdout rows (at least 1 role=holdout point required)')
+    return rows, errs
+
+
+def _tol_check(metric, meas, target, tol_raw):
+    """Return (passed, delta_str, tol_str, status_note)."""
+    t_str = (tol_raw or '-').strip()
+    is_pct = t_str.endswith('%')
+    t_num = None if t_str == '-' else float(t_str[:-1] if is_pct else t_str)
+
+    if metric == 'thd_pct':
+        m_dbc = 20.0 * math.log10(max(meas, 1e-9) / 100.0)
+        t_dbc = 20.0 * math.log10(max(target, 1e-9) / 100.0)
+        if m_dbc <= -72.0 and t_dbc <= -72.0:
+            return True, f'{m_dbc - t_dbc:+.2f} dB', 'floor -72 dBc', 'BỎ QUA (< -72 dBc)'
+        if is_pct:
+            rel = abs(meas - target) / max(abs(target), 1e-9) * 100.0
+            return rel <= t_num, f'{rel:.1f}%', f'{t_num:g}%', ''
+        tol_db = 1.5 if t_num is None else t_num
+        diff = m_dbc - t_dbc
+        return abs(diff) <= tol_db, f'{diff:+.2f} dB', f'±{tol_db:g} dB', ''
+
+    if metric == 'thd_max_pct':
+        ceil = target * (1.0 + t_num / 100.0) if is_pct else (target + (t_num or 0.0))
+        ok = meas <= ceil
+        return ok, f'{meas - target:+.4g}%', f'<= {ceil:g}%', ''
+
+    if metric in ('gr_db', 'out_dbu', 'fr_db'):
+        tol = (abs(target) * t_num / 100.0) if is_pct else (0.5 if t_num is None else t_num)
+        diff = meas - target
+        return abs(diff) <= tol, f'{diff:+.3f} dB', f'±{tol:g} dB', ''
+
+    if metric in ('tau_atk_ms', 'tau_rel_ms'):
+        if is_pct or t_num is None:
+            pct = 20.0 if t_num is None else t_num
+            rel = abs(meas - target) / max(abs(target), 1e-9) * 100.0
+            return rel <= pct, f'{rel:.1f}%', f'±{pct:g}%', ''
+        diff = meas - target
+        return abs(diff) <= t_num, f'{diff:+.2f} ms', f'±{t_num:g} ms', ''
+
+    if metric == 'wav_null_db':
+        lim = target + (t_num or 0.0)
+        ok = meas <= lim
+        return ok, f'{meas - target:+.2f} dB', f'<= {lim:g} dB', ''
+
+    if metric == 'wav_fr_db':
+        lim = target + (t_num or 0.0)
+        ok = meas <= lim
+        return ok, f'{meas - target:+.3f} dB', f'<= {lim:g} dB', ''
+
+    # tp_v
+    tol = (abs(target) * t_num / 100.0) if is_pct else (max(0.1, 0.05 * abs(target)) if t_num is None else t_num)
+    diff = meas - target
+    return abs(diff) <= tol, f'{diff:+.4f} V', f'±{tol:.3g} V', ''
+
+
+def evaluate_anchor(net, targets_path, opt):
+    """Evaluate all rows in targets_path against net -> result dict."""
+    root = opt['--root']
+    manifest, m_errs = ({}, [])
+    src_p = os.path.join(root, 'sources', 'manifest.tsv')
+    if os.path.isfile(src_p):
+        manifest, m_errs = load_manifest(src_p, root)
+    kit_ledger = load_manifest(os.path.join(HERE, 'sources', 'manifest.tsv'), HERE)[0]
+
+    rows, t_errs = parse_targets(targets_path, root, manifest if os.path.isfile(src_p) else None, kit_ledger)
+    errs = list(m_errs) + list(t_errs)
+    if errs:
+        return {'ok': False, 'errors': errs, 'results': [], 'assumptions': []}
+
+    base_sets = opt['--set']
+    base_close = opt['--close']
+    base_gnd = opt['--gnd']
+    base_board = opt['--board']
+    base_in = opt['--in']
+    base_out = opt['--out']
+    base_models = opt['--models']
+    base_map = opt['--map']
+    base_load = opt['--load']
+    base_rs = opt['--rs']
+    base_core = opt['--core']
+
+    assumptions = []
+    if not base_load and not any('load' in r['cond'] for r in rows):
+        assumptions.append('load: unloaded (no --load or cond load= specified)')
+
+    def merged_set(cond):
+        parts = [x for x in (base_sets, cond.get('set', '')) if x]
+        return ','.join(parts)
+
+    # Pre-batch sweeps & cache linear/DC setups
+    ac_cache = {}
+    op_cache = {}
+    gr_cache = {}
+    wav_cache = {}
+    thd_groups = {}
+    row_meta = {}
+
+    for r in rows:
+        c = r['cond']
+        m = r['metric']
+        b = c.get('board', base_board)
+        s = merged_set(c)
+        cl = c.get('close', base_close)
+        ni = c.get('in', base_in)
+        no = c.get('out', base_out)
+        ld = c.get('load', base_load)
+        rs = c.get('rs', base_rs)
+        core = c.get('core', base_core)
+        f_hz = float(c.get('f', '1000'))
+        if 'f' not in c and m in ('thd_pct', 'thd_max_pct', 'gr_db', 'out_dbu', 'tau_atk_ms', 'tau_rel_ms'):
+            assumptions.append(f'{r["id"]}: assumed f=1000 Hz')
+
+        if m in ('thd_pct', 'thd_max_pct', 'out_dbu'):
+            if not ni or not no:
+                errs.append(f'{r["id"]}: {m} needs --in and --out (CLI or cond)')
+                continue
+            at_mode = c.get('at', 'in').lower()
+            key = (b, s, cl, ni, no, ld, rs, core, f_hz, at_mode)
+            thd_groups.setdefault(key, []).append(r)
+            row_meta[r['id']] = key
+
+    if errs:
+        return {'ok': False, 'errors': errs, 'results': [], 'assumptions': sorted(set(assumptions))}
+
+    # Execute batched dk_sweep per unique THD/out_dbu condition
+    thd_vals = {}
+    for key, grp in thd_groups.items():
+        b, s, cl, ni, no, ld, rs, core, f_hz, at_mode = key
+        dk_opt = {
+            '--board': b, '--set': s, '--close': cl, '--gnd': base_gnd, '--map': base_map,
+            '--models': base_models, '--load': ld, '--in': ni, '--out': no,
+            '--f': str(f_hz), '--per': 'auto', '--ana': '10', '--ppc': 'auto',
+            '--rs': str(rs), '--core': core, '--at': no if at_mode == 'out' else '',
+            '--linearize': '', '--fit': opt.get('--fit', ''),
+        }
+        S = dk_setup(net, dk_opt)
+        per = per_auto(f_hz, 'auto')
+        at = (dk_opt['--at'].split(',') + [None])[:2] if dk_opt['--at'] else None
+        levels = sorted({r['in_dbu'] for r in grp})
+        sweep = dk_sweep(S, levels, per, 10, at)
+        if S['model'].stats['fail'] or not S['model'].dc_ok or S['unsup']:
+            errs.append(f'dk sweep failed or non-convergent at f={f_hz:g}, set={s or "-"}')
+        for lv, od, _g, h, settled, _amp in sweep:
+            thd_vals[(key, lv)] = (thd_pct(h), od, settled)
+
+    if errs:
+        return {'ok': False, 'errors': errs, 'results': [], 'assumptions': sorted(set(assumptions))}
+
+    results = []
+    gnd_set = set(base_gnd.split(','))
+    fx = dict(fixtures([p for p in base_map.split(',') if p])[0]) if base_map else {}
+    for kv in [x for x in opt.get('--fit', '').split(',') if x]:
+        k_, _, v_ = kv.partition('='); fx[k_] = float(v_)
+
+    for r in rows:
+        c = r['cond']
+        m = r['metric']
+        b = c.get('board', base_board)
+        s = merged_set(c)
+        cl = c.get('close', base_close)
+        ni = c.get('in', base_in)
+        no = c.get('out', base_out)
+        ld = c.get('load', base_load)
+        rs = c.get('rs', base_rs)
+        core = c.get('core', base_core)
+
+        if m in ('thd_pct', 'thd_max_pct', 'out_dbu'):
+            t_p, o_d, settled = thd_vals[(row_meta[r['id']], r['in_dbu'])]
+            meas = o_d if m == 'out_dbu' else t_p
+            if not settled:
+                assumptions.append(f'{r["id"]}: harmonic window >0.3 dB unsettled')
+        elif m == 'fr_db':
+            if not ni or not no:
+                errs.append(f'{r["id"]}: fr_db needs --in and --out')
+                continue
+            f_hz = float(c.get('f', '1000'))
+            ref_f = float(c['ref_f']) if 'ref_f' in c else None
+            ref_node = c.get('ref_node')
+
+            def _ac_gain_db(in_s, out_s, freq_list):
+                k_ac = (b, s, cl, in_s, out_s)
+                if k_ac not in ac_cache:
+                    sets_d = dict(kv.split('=', 1) for kv in s.split(',') if '=' in kv)
+                    el, _, _ = elaborate(net, b, sets_d, [x for x in cl.split(',') if x], gnd_set, fx or None)
+                    pair = lambda x: (x.split(',') + [None])[:2]
+                    src_p, dst_p = pair(in_s), pair(out_s)
+                    if not any(n in reach(el, src_p, gnd_set) for n in dst_p if n and n not in gnd_set):
+                        return None
+                    ac_cache[k_ac] = (el, src_p, dst_p)
+                el, src_p, dst_p = ac_cache[k_ac]
+                H, _ = solve(el, src_p, dst_p, freq_list, gnd_set)
+                return [20.0 * math.log10(max(abs(h), 1e-30)) for h in H]
+
+            fs = [f_hz, ref_f] if ref_f is not None else [f_hz]
+            vals = _ac_gain_db(ni, no, fs)
+            if vals is None:
+                errs.append(f'{r["id"]}: --out {no} not reached from --in {ni}')
+                continue
+            g_db = vals[0] - vals[1] if ref_f is not None else vals[0]
+            if ref_node:
+                rvals = _ac_gain_db(ni, ref_node, [f_hz])
+                if rvals is None:
+                    errs.append(f'{r["id"]}: ref_node {ref_node} not reached from --in {ni}')
+                    continue
+                g_db -= rvals[0]
+            meas = g_db
+        elif m == 'tp_v':
+            node = c.get('node', '')
+            if not node:
+                errs.append(f'{r["id"]}: tp_v requires cond `node=<NODE>`')
+                continue
+            op_key = (b, s, cl, ld, rs, core, ni if str(rs) not in ('', '0', '0.0') else '', no if str(rs) not in ('', '0', '0.0') else '')
+            if op_key not in op_cache:
+                dk_opt = {
+                    '--board': b, '--set': s, '--close': cl, '--gnd': base_gnd, '--map': base_map,
+                    '--models': base_models, '--load': ld, '--in': ni, '--out': no,
+                    '--f': '1000', '--ppc': 'auto', '--rs': str(rs), '--core': core,
+                    '--linearize': '', '--fit': opt.get('--fit', ''),
+                }
+                S = dk_setup(net, dk_opt, prune_dead=False)
+                x, ok_dc = S['model'].dc()
+                if not ok_dc or S['unsup']:
+                    errs.append(f'{r["id"]}: dk op failed to converge')
+                    continue
+                op_cache[op_key] = (S, x)
+            S, x = op_cache[op_key]
+            if node in gnd_set:
+                meas = 0.0
+            elif node not in S['m']['nodes']:
+                errs.append(f'{r["id"]}: tp_v node {node!r} not found in circuit')
+                continue
+            else:
+                meas = float(x[S['m']['nodes'][node]])
+        elif m in ('wav_null_db', 'wav_fr_db'):
+            if not ni or not no:
+                errs.append(f'{r["id"]}: {m} needs --in and --out')
+                continue
+            in_w = c.get('in_wav', '')
+            out_w = c.get('out_wav', '')
+            if not in_w or not out_w:
+                errs.append(f'{r["id"]}: {m} requires cond in_wav=<path>;out_wav=<path>')
+                continue
+            in_wp = in_w if os.path.isfile(in_w) else os.path.join(root, in_w)
+            out_wp = out_w if os.path.isfile(out_w) else os.path.join(root, out_w)
+            if not os.path.isfile(in_wp) or not os.path.isfile(out_wp):
+                errs.append(f'{r["id"]}: missing capture wav ({in_w} / {out_w})')
+                continue
+            vfs = float(c.get('vfs', '1.0'))
+            wk = (b, s, cl, ni, no, ld, rs, core, os.path.abspath(in_wp), os.path.abspath(out_wp), vfs, opt.get('--fit', ''))
+            if wk not in wav_cache:
+                import numpy as np
+                from scipy.io import wavfile
+                from gmk.ear import wav as _ear_wav, align as _ear_align, shift as _ear_shift
+                fs_in, x_in = _ear_wav(in_wp)
+                fs_out, y_ref = _ear_wav(out_wp)
+                if fs_in != fs_out:
+                    errs.append(f'{r["id"]}: in_wav fs {fs_in} != out_wav fs {fs_out}')
+                    continue
+                dk_opt = {
+                    '--board': b, '--set': s, '--close': cl, '--gnd': base_gnd, '--map': base_map,
+                    '--models': base_models, '--load': ld, '--in': ni, '--out': no,
+                    '--f': '1000', '--ppc': 'auto', '--rs': str(rs), '--core': core,
+                    '--linearize': '', '--fit': opt.get('--fit', ''),
+                }
+                S = dk_setup(net, dk_opt)
+                S['model'].set_fs(float(fs_in))
+                y_dut = S['model'].run(np.asarray(x_in, dtype=np.float64) * vfs) / vfs
+                if S['model'].stats['fail'] or not S['model'].dc_ok or S['unsup']:
+                    errs.append(f'{r["id"]}: dk run failed or non-convergent for {m}')
+                    continue
+                n_min = min(len(y_dut), len(y_ref))
+                a_ref = np.asarray(y_ref[:n_min], dtype=np.float64)
+                b_dut = np.asarray(y_dut[:n_min], dtype=np.float64)
+                lag, gain = _ear_align(a_ref, b_dut)
+                if gain <= 0.0:
+                    errs.append(f'{r["id"]}: inverted polarity detected in {m} (gain={gain:.4g})')
+                    continue
+                a_al, b_al = _ear_shift(a_ref, b_dut, lag, abs(gain))
+                a_al = a_al - np.mean(a_al); b_al = b_al - np.mean(b_al)
+                rms_a = max(float(np.sqrt(np.mean(a_al ** 2))), 1e-30)
+                rms_e = max(float(np.sqrt(np.mean((b_al - a_al) ** 2))), 1e-30)
+                null_db = 20.0 * math.log10(rms_e / rms_a)
+                win = np.hanning(len(a_al))
+                Fa = np.abs(np.fft.rfft(a_al * win))
+                Fb = np.abs(np.fft.rfft(b_al * win))
+                fb = np.fft.rfftfreq(len(a_al), 1.0 / fs_in)
+                pk = max(float(np.max(Fa)), 1e-30)
+                msk = (fb >= 20.0) & (fb <= 20000.0) & (Fa >= pk * 1e-3)
+                fr_dev = float(np.max(np.abs(20.0 * np.log10(np.maximum(Fb[msk], 1e-30) / np.maximum(Fa[msk], 1e-30))))) if np.any(msk) else 0.0
+                wav_cache[wk] = (null_db, fr_dev)
+            null_db, fr_dev = wav_cache[wk]
+            meas = null_db if m == 'wav_null_db' else fr_dev
+        else:
+            # gr_db / tau_atk_ms / tau_rel_ms
+            if not ni or not no:
+                errs.append(f'{r["id"]}: {m} needs --in and --out')
+                continue
+            f_hz = float(c.get('f', '1000'))
+            lo = float(c.get('lo', '-30'))
+            hi = float(r['in_dbu'])
+            t_pre = float(c.get('pre', '0.05'))
+            t_atk = float(c.get('atk', '0.2'))
+            t_rel = float(c.get('rel', '0.5'))
+            gk = (b, s, cl, ni, no, ld, rs, core, f_hz, lo, hi, t_pre, t_atk, t_rel)
+            if gk not in gr_cache:
+                import numpy as np
+                ppc = max(64, math.ceil(48000 / f_hz))
+                dk_opt = {
+                    '--board': b, '--set': s, '--close': cl, '--gnd': base_gnd, '--map': base_map,
+                    '--models': base_models, '--load': ld, '--in': ni, '--out': no,
+                    '--f': str(f_hz), '--ppc': str(ppc), '--rs': str(rs), '--core': core,
+                    '--linearize': '', '--fit': opt.get('--fit', ''),
+                }
+                S = dk_setup(net, dk_opt)
+                n_pre, n_atk, n_rel = int(round(t_pre * f_hz)) * ppc, int(round(t_atk * f_hz)) * ppc, int(round(t_rel * f_hz)) * ppc
+                A_lo = math.sqrt(2) * 0.7745966692414834 * 10 ** (lo / 20)
+                A_hi = math.sqrt(2) * 0.7745966692414834 * 10 ** (hi / 20)
+                t_arr = np.arange(n_pre + n_atk + n_rel) / (f_hz * ppc)
+                env = np.empty_like(t_arr)
+                env[:n_pre] = A_lo
+                env[n_pre:n_pre + n_atk] = A_hi
+                env[n_pre + n_atk:] = A_lo
+                y = S['model'].run(env * np.sin(2.0 * math.pi * f_hz * t_arr))
+                if S['model'].stats['fail'] or not S['model'].dc_ok or S['unsup']:
+                    errs.append(f'{r["id"]}: dk gr failed')
+                    continue
+                gr_cache[gk] = gr_measure(y, f_hz, ppc, t_pre, t_atk, t_rel, lo, hi)
+            gm = gr_cache[gk]
+            meas = gm['gr_ss_db'] if m == 'gr_db' else gm['tau_atk_ms'] if m == 'tau_atk_ms' else gm['tau_rel_ms']
+
+        ok_r, delta_s, tol_s, snote = _tol_check(m, meas, r['target'], r['tol_raw'])
+        results.append({
+            'id': r['id'], 'metric': m, 'role': r['role'], 'in_dbu': r['in_dbu'],
+            'cond': r['cond_raw'], 'measured': meas, 'target': r['target'],
+            'delta': delta_s, 'tol': tol_s, 'pass': ok_r,
+            'src_id': r['src_id'], 'grade': r['grade'], 'note': snote or r['note'],
+        })
+
+    if errs:
+        return {'ok': False, 'errors': errs, 'results': results, 'assumptions': sorted(set(assumptions))}
+
+    n_fit = sum(1 for x in results if x['role'] == 'fit')
+    n_hold = sum(1 for x in results if x['role'] == 'holdout')
+    fails = [x for x in results if not x['pass']]
+    return {
+        'ok': len(fails) == 0 and n_hold >= 1,
+        'errors': [],
+        'fit_count': n_fit,
+        'holdout_count': n_hold,
+        'fail_count': len(fails),
+        'results': results,
+        'assumptions': sorted(set(assumptions)),
+    }
+
+
+def _resolve_root_defaults(opt):
+    """If --root DIR has DECISIONS*.md and --models/--map/--board are omitted, fill from ## Gate."""
+    root = opt['--root']
+    dec, _ = find_ledger(root, None)
+    if not dec:
+        return
+    cfg = gate_cfg(open(dec, encoding='utf-8', errors='replace').read())
+    if not opt['--board'] and cfg.get('board'):
+        opt['--board'] = cfg['board'][0]
+    if not opt['--models'] and cfg.get('lib'):
+        opt['--models'] = os.path.join(root, cfg['lib'][0])
+    if not opt['--map'] and cfg.get('map'):
+        opt['--map'] = os.path.join(root, cfg['map'][0])
+
+
+
+def _cmd_anchor_fit_physical(a):
+    """gmk.py anchor fit-physical <net> --targets targets.tsv --bounds K=lo:hi[,K2=lo2:hi2] [--root DIR]
+                 [--board B] [--models L] [--map M] [--set S] [--gnd 0V,GND] [--in A[,B]] [--out C[,D]]
+                 [--load L] [--rs 0] [--core on|off] [--maxiter 30] [--json]
+    Bounded physical parameter fit strictly on role=fit rows, with mandatory role=holdout verification."""
+    import numpy as np
+    from scipy.optimize import minimize
+    a = list(a)
+    json_out = '--json' in a
+    a = [x for x in a if x != '--json']
+    opt = {
+        '--targets': None, '--bounds': None, '--root': '.', '--board': None, '--models': None, '--map': '',
+        '--set': '', '--close': '', '--gnd': '0V,GND', '--in': None, '--out': None,
+        '--load': '', '--rs': '0', '--core': 'on', '--maxiter': '30', '--fit': '',
+    }
+    for k in opt:
+        if k in a:
+            i = a.index(k)
+            if i + 1 >= len(a): usage_exit(_cmd_anchor_fit_physical.__doc__)
+            opt[k] = a[i + 1]; del a[i:i + 2]
+    if len(a) != 1 or not opt['--targets'] or not opt['--bounds']:
+        usage_exit(_cmd_anchor_fit_physical.__doc__)
+    net = a[0]
+    if not os.path.isfile(net):
+        cand = os.path.join(opt['--root'], net)
+        if os.path.isfile(cand): net = cand
+        else: sys.exit(f'FAIL netlist not found: {net}')
+    tpath = opt['--targets']
+    if not os.path.isfile(tpath):
+        cand = os.path.join(opt['--root'], tpath)
+        if os.path.isfile(cand): tpath = cand
+    _resolve_root_defaults(opt)
+    bounds = []
+    for tok in opt['--bounds'].split(','):
+        tok = tok.strip()
+        if not tok: continue
+        if '=' not in tok or ':' not in tok:
+            usage_exit(_cmd_anchor_fit_physical.__doc__)
+        k_, rng = tok.split('=', 1)
+        lo_s, hi_s = rng.split(':', 1)
+        lo_v, hi_v = float(lo_s), float(hi_s)
+        if not (math.isfinite(lo_v) and math.isfinite(hi_v) and lo_v < hi_v):
+            sys.exit(f'FAIL invalid bound for {k_}: {lo_v}..{hi_v}')
+        bounds.append((k_.strip(), lo_v, hi_v))
+    if not bounds:
+        usage_exit(_cmd_anchor_fit_physical.__doc__)
+
+    def _score(vec):
+        clamped = [min(max(float(v), lo), hi) for v, (_, lo, hi) in zip(vec, bounds)]
+        o2 = dict(opt)
+        o2['--fit'] = ','.join(f'{k}={v:.8g}' for (k, _, _), v in zip(bounds, clamped))
+        res = evaluate_anchor(net, tpath, o2)
+        if res['errors']:
+            return 1e9
+        fit_rows = [r for r in res['results'] if r['role'] == 'fit']
+        if not fit_rows:
+            return 1e9
+        loss = 0.0
+        for r in fit_rows:
+            if r['metric'] in ('wav_null_db', 'wav_fr_db', 'thd_max_pct'):
+                err = max(0.0, r['measured'] - r['target'])
+            else:
+                err = r['measured'] - r['target']
+            scale = max(abs(r['target']), 1.0)
+            loss += (err / scale) ** 2
+        return float(loss)
+
+    x0 = np.array([0.5 * (lo + hi) for _, lo, hi in bounds], dtype=np.float64)
+    res_opt = minimize(_score, x0, method='Nelder-Mead',
+                       options={'maxiter': int(opt['--maxiter']), 'xatol': 1e-4, 'fatol': 1e-6})
+    best_vals = [min(max(float(v), lo), hi) for v, (_, lo, hi) in zip(res_opt.x, bounds)]
+    opt['--fit'] = ','.join(f'{k}={v:.8g}' for (k, _, _), v in zip(bounds, best_vals))
+    final = evaluate_anchor(net, tpath, opt)
+    fitted = {k: round(v, 8) for (k, _, _), v in zip(bounds, best_vals)}
+    at_bound = [k for (k, lo, hi), v in zip(bounds, best_vals) if abs(v - lo) <= 1e-6 * (hi - lo) or abs(v - hi) <= 1e-6 * (hi - lo)]
+    ok_all = bool(final.get('ok'))
+    if json_out:
+        print(json.dumps(json_schema_v1('anchor fit-physical', ok_all, exit_code=(0 if ok_all else 1),
+                                        fitted=fitted, at_bound=at_bound, **final), ensure_ascii=False))
+        sys.exit(0 if ok_all else 1)
+    print(f'anchor fit-physical: fitted={fitted}' + (f' (at_bound={at_bound})' if at_bound else ''))
+    for x in final.get('results', []):
+        print(f'  {"PASS" if x["pass"] else "FAIL"} [{x["role"]:7s}] {x["id"]} {x["metric"]} meas={x["measured"]:.4g} target={x["target"]:.4g} ({x["delta"]})')
+    print(f'=> {"PASS" if ok_all else "FAIL"} (fit={final.get("fit_count",0)}, holdout={final.get("holdout_count",0)})')
+    sys.exit(0 if ok_all else 1)
+
+def cmd_anchor(a):
+    """gmk.py anchor <net> --targets targets.tsv [--root DIR] [--board B] [--models L] [--map M]
+                 [--set S] [--close C] [--gnd 0V,GND] [--in A[,B]] [--out C[,D]] [--load L] [--rs 0] [--core on|off]
+                 [--save evidence/anchor_main.txt] [--json]
+    Layer 5 External Reality Anchor: check netlist (ac / dk op / dk thd / dk gr) against sourced public bench targets
+    with mandatory `holdout` rows and netlist/targets/DSP sha256 stamps."""
+    if a and a[0] == 'fit-physical':
+        return _cmd_anchor_fit_physical(a[1:])
+    a = list(a)
+    argv_cmd = 'gmk.py anchor ' + ' '.join(shlex.quote(x) for x in a)   # 0.15.2: evidence records how to re-run it
+    json_out = '--json' in a
+    a = [x for x in a if x != '--json']
+    opt = {
+        '--targets': None, '--root': '.', '--board': None, '--models': None, '--map': '',
+        '--set': '', '--close': '', '--gnd': '0V,GND', '--in': None, '--out': None,
+        '--load': '', '--rs': '0', '--core': 'on', '--save': None,
+    }
+    for k in opt:
+        if k in a:
+            i = a.index(k)
+            if i + 1 >= len(a):
+                usage_exit(cmd_anchor.__doc__)
+            opt[k] = a[i + 1]
+            del a[i:i + 2]
+    if len(a) != 1 or not opt['--targets']:
+        usage_exit(cmd_anchor.__doc__)
+    net = a[0]
+    if not os.path.isfile(net):
+        cand = os.path.join(opt['--root'], net)
+        if os.path.isfile(cand):
+            net = cand
+        else:
+            sys.exit(f'FAIL netlist not found: {net}')
+    tpath = opt['--targets']
+    if not os.path.isfile(tpath):
+        cand = os.path.join(opt['--root'], tpath)
+        if os.path.isfile(cand):
+            tpath = cand
+    _resolve_root_defaults(opt)
+    res = evaluate_anchor(net, tpath, opt)
+
+    net_sha = sha(net, 8)
+    tgt_sha = sha(tpath, 8) if os.path.isfile(tpath) else 'missing'
+    stamp = dsp_stamp_line(opt['--root'])
+    # 0.15.2: targets path relative to --root (key used by `check --release`), not basename: two Gate targets
+    # with the same file name in different folders must not satisfy each other.
+    tgt_rel = os.path.relpath(os.path.abspath(tpath), os.path.abspath(opt['--root'])).replace('\\', '/')
+    hdr = [
+        f'# gmk {VERSION} anchor | netlist {os.path.basename(net)} sha256 {net_sha} | targets {tgt_rel} sha256 {tgt_sha}',
+        stamp,
+        f'# cmd: {argv_cmd}',
+    ]
+
+    if json_out:
+        out_obj = json_schema_v1('anchor', bool(res.get('ok')), exit_code=(0 if res.get('ok') else 1), **dict(res, netlist=net, netlist_sha=net_sha, targets=tpath, targets_sha=tgt_sha))
+        txt_j = json.dumps(out_obj, ensure_ascii=False)
+        if opt['--save']:
+            os.makedirs(os.path.dirname(os.path.abspath(opt['--save'])), exist_ok=True)
+            open(opt['--save'], 'w', encoding='utf-8').write(txt_j + '\n')
+        print(txt_j)
+        sys.exit(0 if res['ok'] else 1)
+
+    lines = list(hdr)
+    if res['errors']:
+        for e in res['errors']:
+            lines.append(f'FAIL {e}')
+        lines.append('=> FAIL')
+    else:
+        for role_lbl, role_key in (('FIT', 'fit'), ('HOLDOUT (never used for fit)', 'holdout')):
+            sub = [x for x in res['results'] if x['role'] == role_key]
+            lines.append(f'=== {role_lbl}: {len(sub)} row(s) ===')
+            for x in sub:
+                st = 'PASS' if x['pass'] else 'FAIL'
+                lv_s = f'@{x["in_dbu"]:g}dBu' if x['in_dbu'] is not None else ''
+                lines.append(
+                    f'{st:4s} {x["id"]:4s} {x["metric"]:11s} {lv_s:8s} meas={x["measured"]:.4g} target={x["target"]:.4g} '
+                    f'({x["delta"]}, tol {x["tol"]}) [{x["grade"]}:{x["src_id"]}]'
+                    + (f' {x["note"]}' if x['note'] else '')
+                )
+        if res['assumptions']:
+            lines.append('Assumptions: ' + '; '.join(res['assumptions'][:6]))
+        verdict = 'PASS' if res['ok'] else f'FAIL ({res["fail_count"]})'
+        lines.append(
+            f'=> {verdict} '
+            f'(fit={res["fit_count"]}, holdout={res["holdout_count"]}, fails={res["fail_count"]})'
+        )
+    body = '\n'.join(lines) + '\n'
+    if opt['--save']:
+        os.makedirs(os.path.dirname(os.path.abspath(opt['--save'])), exist_ok=True)
+        open(opt['--save'], 'w', encoding='utf-8').write(body)
+    print(body, end='')
+    sys.exit(0 if res['ok'] else 1)

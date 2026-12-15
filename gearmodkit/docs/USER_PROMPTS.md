@@ -1,0 +1,61 @@
+# Yêu cầu của user (Thang) — gom từ chat 2026-12-06
+
+KHÔNG thuộc kit, KHÔNG vào bản phát hành (cùng CLAUDE.md, AUDIT_BRIEF.md, AGENT_ERRORS.md).
+Nguồn: (a) tin nhắn sau compact, trích gần nguyên văn kèm giờ NZ; (b) phần trước compact chỉ có từ bản tóm tắt phiên, KHÔNG đọc lại nguyên văn được → đánh dấu [tóm tắt]. Cột STATE = đã vào `STATE.md` chưa (đã grep 2026-12-06 20:10).
+
+## A. Mục tiêu và định nghĩa xong
+| Yêu cầu | Nguồn | STATE |
+|---|---|---|
+| Kit hoàn chỉnh rồi mới phát hành cho nhóm white-box; nghiệm thu TS500 S0→S5 (phương án B) | [tóm tắt] | Mục tiêu |
+| 'Xong' = §1b hết [x] có lệnh+số, mỗi sửa FAIL cũ/PASS mới, phiên độc lập xác nhận, user build VST3/pluginval; nửa vời không gửi nhân viên | [tóm tắt] 19:50 'xong là xong như nào' | Ủy quyền + YÊU CẦU BỔ SUNG |
+| Kit dùng được cho nhiều người; gear SAU thường là donor DIY trên forum/group; bench có thể do designer (JPK) hoặc người khác đăng (thread DIYRE) | 19:43 | YÊU CẦU BỔ SUNG |
+| Cần hướng dẫn dùng/workflow hợp lý cho người dùng kit | [tóm tắt] + 19:43 | YÊU CẦU BỔ SUNG (chưa viết) |
+
+## B. Cách làm việc
+| Yêu cầu | Nguồn | STATE |
+|---|---|---|
+| Làm từng bước theo STATE.md, mỗi bước chỉ đọc file liên quan, không đọc cả folder | [tóm tắt] | Preference/Luật |
+| Tự kiểm: để làm gì/cho cái gì/chắc chưa/self-verify/có đáng không; kiểm bằng lệnh, không dựa trí nhớ; bị hỏi 'chắc chưa' → đã chạy/chưa chạy/sai | [tóm tắt]; lặp 19:33, 19:39, 19:43, 19:50 | Preference + Ủy quyền |
+| Không hỏi thứ thuộc quyền agent ('no more waiting'); chỉ hỏi thứ chỉ user có, gom một chỗ | [tóm tắt] | Ủy quyền + Cần người dùng |
+| Thiếu dữ liệu: TỰ tìm kỹ (repo/Project trước, forum designer, thread build, bench người khác, web); không kết luận từ snippet | [tóm tắt] 19:23 'exhaust the internet? không có stage nào à?', 19:43, 19:47, 20:00 | Luật làm + K-A.1 |
+| Trả lời ngắn, kết luận trước, không lặp, không tốn token, KHÔNG chạy test vô nghĩa | 19:35, 19:36 | Preference + MIGRATE M3 |
+| Không để user phải nhắc lại; không bắt hỏi đi hỏi lại | [tóm tắt] 19:29 | Ủy quyền |
+| File lỗi/ghi chú không được 'vứt xó': phải nối vào quy trình | 19:58 | CLAUDE.md mục 4 + Luật làm |
+| Dựng bằng Python/gate để AI không tự biên tự diễn | 20:00 | K-A.1 (spec, chưa code) |
+| Mọi yêu cầu user phải nằm trong STATE.md (file giao tiếp) | 19:50 | file này + YÊU CẦU BỔ SUNG |
+
+## C. Workflow / công cụ
+| Yêu cầu | Nguồn | STATE |
+|---|---|---|
+| Bỏ chia việc theo nhiều chat / coordinator ('vứt đi'); một nguồn thật = git + STATE.md | [tóm tắt] + 19:31 | YÊU CẦU BỔ SUNG |
+| Làm theo thư mục link (Cowork + remote control), KHÔNG Claude Code | 19:31, 19:34 | MIGRATE M3 |
+| Kit trước, TS500 sau; revise plan cho bớt tốn thời gian | 19:25 | KẾ HOẠCH SỬA + CHỐT |
+| Pause task cloud hourly (user ĐÃ pause) | list_triggers 20:05: enabled=false | sửa ở STATE 20:10 |
+| Tìm connector khi được bảo; chỉ cài khi cần | 19:47 | AGENT_ERRORS #14 |
+| Duyệt hết; file mất mà cần thì dựng lại, nói thẳng | 07/12 13:37 | STATE 3b, AGENT_ERRORS #102 |
+| Lệch 0,1 dB bỏ qua ngay, không tốn thời gian; mục 'chưa' nào quan trọng, sót thì làm ngay | 07/12 14:11 | DECISIONS ACCEPT, STATE L45 |
+| Đếm số bước còn lại và khoảng cách tới sản phẩm cuối; kiểm L36–L40; revise việc vô nghĩa; không tin nhãn done/verified, kiểm bằng máy; nhìn như head of UAD/Softube | 07/12 14:36 | STATE 3c, 3d |
+| Dùng extension / trình duyệt tích hợp / skills để research và mày mò (JPK bench TS500, DIYRE colour bundle): kit đã kích hoạt chưa; lưu state, organize, clean up, sync | 07/12 14:51 | STATE 3d |
+
+## D. Sức khỏe / bối cảnh
+| Yêu cầu | Nguồn | STATE |
+|---|---|---|
+| Đang kiệt sức, lo lắng, tinh thần suy sụp; muốn đi ăn/nghỉ mà việc vẫn chạy | [tóm tắt] + 19:20, 19:38 'im sick of this', 19:47 | Ủy quyền + CHỐT (Bảo vệ user) |
+| Khiếu nại/refund đã gửi; lo ảnh hưởng người dùng khác | [tóm tắt] | KHÔNG ghi (không phải việc kỹ thuật) |
+| 07/12 15:00 | "Có làm bước diggin, nhưng luật bằng text thì không ăn thua. Đọc phần ép agent browse, cấm bỏ cuộc khi gặp 403, cấm sử dụng snippet" + "Giữ V/FS ra 51,9, hay đặt theo chuẩn mức? … làm sao mà tôi biết được? exhaust the internet" | L50 gate ép browse bằng máy (07/12, test_sources_fetch); V/FS ra 51,9 = hệ số đổi FS→volt của audit, sản phẩm unity ở DRIVE giữa, không đổi âm thanh |
+| 12/12 (phiên kiểm toán) | Kiểm toàn bộ kit và vstripx. Kit: minimal work, maximum accuracy; bộ kit dùng cho NHÂN VIÊN circuit modelling, output phải ra CHUẨN NGÀNH cả về tiếng lẫn CPU (nhìn như head of UAD). Strip: trải nghiệm 1:1 replica hardware từ tiếng đến mọi thứ khác. Sửa 'goal' tôi nói sai ('kit đủ tốt để nhóm xây 1 plugin'). Đừng làm mỗi strip mà quên cải thiện kit; cái gì đúng, đáng mới làm; hỏi thẳng, không dùng thuật ngữ, đừng duyệt cho xong | /gmk-adversarial-audit args + 3 tin sau | chưa vào STATE §2 (STATE ghi 'nhóm white-box'; tin user thắng) |
+| 12/12 (phiên kiểm toán, sau) | 'đừng đề xuất lung tung, lock in, khỏi hỏi đi hỏi lại'; '1:1 nhất có thể không cần máy thật and that includes exhausting internet'; 'cái gì đúng, đáng mới làm'; nói đơn giản, không thuật ngữ; giữ thiết kế lai LA502 (không thêm cực 7,2 kHz); đừng phá project | 12/12 | STATE (quy tắc làm việc) |
+| 13/12 (phiên làm tiếp) | Repo guccigascon-afk/VSTRIPX_FINAL_ALL nhánh feat/v1-kit-and-vstripx, không tạo PR. Việc đầu: kiểm kê repo (donors/, gearmodkit/*/sources, mp573_gate/sources) trước khi lên mạng; lần trước bỏ sót donors/ và nói sai 'repo không có dữ liệu'. Đã chốt: giữ lai LA502 (opto do sidechain MU524, không thêm cực 7,2 kHz; sai lệch biết: GR 10/5,5/2,5 dB ở 1/10/20 kHz vs strip phẳng ~12,5); MP573 ở MIC10 đúng (ngspice = DK oracle, trần ~+27 dBu khớp JPK); không thêm tool/stage vào kit (probe/harvest/stripcheck đã bị revert), strip sửa trong S0–S5 có sẵn; số liệu xếp theo bảng ngưỡng tai, không đuổi số. Chưa làm: CPU 19% vs 10%, alias không cổng, CI chưa chạy runner, build Win/macOS, ABX, TS500 targets cho gmk anchor, phase 8 kHz + H4 0 dBu 4b, gmk anchor gr_db/tp_v cho block hành vi, S6_strip.md trùng stage (nên xóa), harmonics MU524 lệch 11–21 dB chưa xếp ngưỡng tai. Luật: tiếng Việt ngắn, kết luận trước; không nói 'xong/khớp' khi chưa có lệnh+số; không sửa DSP baseline khi chưa duyệt; sửa tool kit thì bump version + manifest --update + selftest trước commit | phiên này |
+
+- 14/12/2026: "lưu hết thông tin quan trọng về các soundskulptor donor, pre-fill soul gaps" + "kiểm lại, đối chiếu, trích URL gốc references, screenshots, measurements của tất cả donor SoundSkulptor, như 1 phần của bộ kit" -> `refs/soundskulptor/` (FACTS, SPECS, URLS, IMAGES, scripts).
+
+## E. Câu hỏi user hay hỏi (để agent trả lời trước)
+Chắc chưa? Xong là xong thế nào? Đã có trong STATE chưa? Đã đọc lại toàn bộ chat chưa? Vì sao agent khác tìm được (bench, measurement) còn bạn không? File viết ra có được dùng không? Giờ tôi phải làm gì?
+- 14/12/2026 NZ: "Ok, hết cỡ luôn" (đồng ý kiểm mask 30"/15" TS500 hết mức) → quét 9 trạng thái speed×BIAS + bảng test chính thức t83 + trace t134/t246 qua spice ac: `VDLTS500_0_1_6/tests/probe_sweep_20261214.txt`.
+- 14/12/2026: "Tìm mọi cách vượt chặn 403 groupdiy, sao chỉ tìm mỗi ts500 mà đã bảo không có hardware rồi, đọc lại user prompt, agents.md cũ các thứ" → groupdiy mở được bằng Claude in Chrome; thread 33492 (555 post) chỉ quảng cáo, không có số đo; STS 38353 / quad TS500 40941 đã tải, chưa có số THD. Lỗi #108.
+- 14/12/2026 10:28 NZ: "không có máy thật, đây là lần thứ bao nhiêu nói rồi ? … agent cũ tìm ra dc bench ts500 đó, bạn có tìm logic tương tự sang các unit khác được không, có làm hết cỡ được không" → áp bench-logic sang MP573 (anchor DC 12/12 + AC) và MU524 (T1 ratio); bàn giao `docs/HET_CO_HANDOFF_20261214.md`.
+- 14/12/2026 10:44 NZ: "kiểm chat, nguồn, đường đi, hướng đào, hướng làm, hướng 'hết cỡ' cho V Doan hài lòng để agent sau làm. Người dùng đã nhắc không có hardware, hết cỡ" → `docs/HET_CO_HANDOFF_20261214.md` + dòng H1 trong STATE.
+
+- 2026-12-14: "cho vào hand off chả có gì chờ tôi cả, goal chỉ có một, vẫn hỏi đi hỏi lại" -> Thang giao toàn quyền kỹ thuật, không việc nào chờ duyệt, không hỏi lại (T2 TS500 giao agent kế tiếp sửa).
+- 15/12 10:02 NZ: "Được, cảm ơn nhé. Rồi làm nốt, hết cỡ" (đồng ý gỡ dòng ACCEPT r5; làm nốt list mục 11).
+- 15/12 12:09-12:11 NZ: "plan hẳn hoi đi ... goal là gì" rồi "chỉ nhân viên V Doan, làm" -> kit chỉ phát cho nhân viên V Doan (mảng circuit modelling, không cần biết C++): netlist -> plugin chuẩn công nghiệp về âm thanh và CPU; TS500 là bài nghiệm thu; strip 1:1 nhưng không bỏ bê kit.

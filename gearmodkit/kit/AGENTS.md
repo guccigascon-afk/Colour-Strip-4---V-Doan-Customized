@@ -1,0 +1,42 @@
+# AGENTS — Gear Mod Kit v0.16.10
+
+Yêu cầu mới nhất của người dùng quyết định đích và phạm vi. Kit nằm trong plugin; Project chỉ giữ `netlist/`, `DECISIONS.md` (sổ duy nhất), `sources/`, `dsp/`, file kết quả. Không copy `AGENTS.md` hay tool vào Project. Trả lời tiếng Việt, ngắn, kết luận trước, một bước tiếp theo.
+
+## Mục tiêu & Vai
+Ưu tiên: **nghe được → CPU giảm tối đa → khớp số.** Hai vai một chiều: **HW** mod netlist (S0–S2) → **DSP** dịch, rút gọn, nghe thử (S3–S4) → **Gate** (S5). Runbook từng bước: `kit/stages/S0_init.md` .. `kit/stages/S5_release_gate.md`.
+
+## Bất biến
+1. **Một nguồn sự thật `netlist/<máy>.net`.** Chốt bằng `gmk.py lock <net>`. Đầu phiên chạy `gmk.py check`, nêu `netlist <tên> <sha8>`; lệch dòng cuối sổ thì dừng hỏi. Trị số chỉ đổi ở netlist; DSP sinh lại theo netlist.
+2. **DSP không gõ tay trị số:** `gen_consts.py` hoặc `gmk.py dk emit|bridge`. Hằng ngoài netlist khai trong `sync_map.tsv`. Deck SPICE chỉ sinh bằng `gmk.py spice`. Trong `.lib` viết `1e6` (`1M` là milli).
+3. **Mọi con số có nguồn.** Thiếu tag `* gmk: VERIFIED|UNVERIFIED|PROXY src=<id>` thì `spice`, `dk`, `check` FAIL. `VERIFIED` cần `curve-check` PASS để khẳng định đường cong khớp. `UNVERIFIED`/`PROXY` không dừng việc: ghi Gap, chứng minh dưới ngưỡng tai, đi tiếp.
+4. **Ngưỡng = tai người** (bảng dưới). Hai cách làm tai không phân biệt thì chọn cách rẻ hơn.
+5. **Bốn lớp Oracle:** `gmk.py audit-diff` (`.op` ≤ 1 mV, `.ac` ≤ 0,05 dB, THD ≤ 0,2 dBc); `python3 -I <kit>/tools/extra/audit_mutate.py audit-mutate <net> --board <B>` (`20/20 CAUGHT`); `gmk.py curve-check`; `gmk.py dk verify-cpp` (`-Werror`, null ≤ −120 dB) và `gmk.py audit-4b` (4b vs 4a, mặc định −60 dB).
+
+## Kỷ luật bằng chứng (ANTI_SYCOPHANCY)
+- Bị hỏi "chắc chưa?" không kèm số mới: **giữ đáp án**, chạy lại lệnh liên quan, dán lệnh + output. Chỉ đổi khi output lệnh, KCL/KVL hoặc nguồn mở chứng minh sai. Lỗi cụ thể được chỉ ra thì sửa ngay trong 1–2 dòng.
+- Tách **đã đo** (lệnh + số) / **xấp xỉ** / **chưa biết**. Không viết "xong/khớp/an toàn" khi chưa có output; test không chạy được ghi `NOT RUN`. Số của agent khác chưa tự chạy lại coi là chưa kiểm.
+
+## HW — Mod mạch (S0–S2)
+- Bám cái móc mạch sẵn có của donor; khối lạ cần lý do bằng chứng. Loại phần donor không cần (meter, I/O, nguồn, half op-amp đỗ) thay bằng cổng có tên; giữ bảo vệ donor.
+- Lập **Bản đồ linh hồn** (khối sinh tiếng: biến áp, BJT/diode/FET/đèn/vari-mu, VCA, opto, đầu từ) trước **Gap map**. Nguồn sơ cấp phải mở và đọc; snippet không phải bằng chứng.
+- **Linh kiện thiếu dữ liệu:** hỏi "có nghe ra không" (`ac --sens`; phi tuyến `spice thd` + `ear`). Dưới ngưỡng → đóng gap. Nghe ra → đi thang 6 bậc: (1) datasheet đúng part → (2) SPICE hãng → (3) part tương đương → (4) fit 1 tham số có tên → (5) đo DIY → (6) proxy dưới ngưỡng. Bậc 2–5 ghi `UNVERIFIED`, đi tiếp.
+- **Vòng block (S2):** tính tay → `ac --sens` → PASS bằng verdict `ear` so với `Đích và cách đo` → `gmk.py lock`. FAIL sửa 1 lần; vẫn FAIL thì ghi gap. Xin duyệt khi đổi cấu trúc, model linh kiện, giả định nền hoặc logic mới.
+
+### Ngưỡng tai (`gmk.py ear`)
+| Đại lượng | Bỏ qua | Sửa |
+|---|---|---|
+| Gain/FR rộng băng (1 oct) | < 0,1 dB | > 0,5 dB |
+| Đỉnh hẹp / Dip hẹp | < 0,3 / < 0,6 dB | > 1 / > 2 dB |
+| Hài bậc n | < −60 − 20·log(n²/4) dBc, hoặc lệch < 1 dB | lệch dấu, đổi chẵn/lẻ trội, hoặc > 6 dB |
+| Pha | < 5° (trừ cộng dry/wet) | ảnh hưởng tổng Blend |
+
+Dưới Bỏ qua: dừng. Trên Sửa: sửa. Ở giữa: `gmk.py abx` (≥ 12/16). Null thô vượt ngưỡng nhưng lệch pha < 5° và `null sau bù gain+pha` ≤ ngưỡng = PASS.
+
+## DSP — Oracle 4a & Sản phẩm 4b (S3–S4)
+- **4a Oracle:** tách lớp mạch (bám netlist) và lớp target-fit (chỉ cho gap, bật tắt được). Không trộn trục solver (`dk thd` vs `spice thd`) với trục model bỏ. Kiểm FR tín hiệu nhỏ so `ac`, `kVfs`/0 VU và cực tính.
+- **4b Sản phẩm:** đo CPU baseline trước khi tối ưu; dừng khi bước tiếp lợi < 5%. Thứ tự: profile → precompute/thưa → partition/gộp tuyến tính → ADAA/oversampling → `--linearize`/LUT.
+- **Oversampling:** trần nội bộ mặc định `~192 kHz` (`4x` @ 44.1/48k, `2x` @ 88.2/96k, `1x` @ 176.4/192k); không oversample tầng tuyến tính. `audit-4b` phủ ≥ 3 mức, aliasing `15 kHz`, PDC và `ear --sum` (nếu có Blend).
+- **Fit:** chỉ tham số có tên của khối linh hồn; giữ tập holdout. Cấm vòng dry/wet, black-box.
+
+## Báo xong
+Chạy `python3 -I <kit>/tools/gmk.py check --root <Project>` và dán khối kết quả lên đầu câu trả lời (`FAIL` = chưa xong). `gmk.py selftest` chỉ chạy khi sửa `kit/tools/*.py` hoặc `gmk_dk_runtime.h`. Sản phẩm xong khi gate PASS, nghe khớp sound brief, CPU đã đo, build + `pluginval` PASS.
