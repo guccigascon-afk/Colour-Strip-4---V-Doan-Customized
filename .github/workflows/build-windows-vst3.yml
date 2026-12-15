@@ -21,7 +21,7 @@ jobs:
       - name: Configure CMake (MSVC Release)
         shell: pwsh
         run: |
-          cmake -S DSP/plugin -B C:/b/vstrip -G "Visual Studio 17 2022" -A x64 -DVDL_JUCE_DIR=C:/JUCE
+          cmake -S DSP/plugin -B C:/b/vstrip -A x64 -DVDL_JUCE_DIR=C:/JUCE
 
       - name: Build VST3 and Standalone (Release)
         shell: pwsh
