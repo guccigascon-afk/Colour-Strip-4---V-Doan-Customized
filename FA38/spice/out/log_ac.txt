@@ -1,0 +1,2 @@
+﻿RL 23000: OUT 1k -0.145 dB, 20 Hz -0.020, 20 kHz -0.103 rel 1k; AMP 1k +5.992 dB
+RL 3000: OUT 1k -0.884 dB, 20 Hz -0.023, 20 kHz -0.104 rel 1k; AMP 1k +5.991 dB

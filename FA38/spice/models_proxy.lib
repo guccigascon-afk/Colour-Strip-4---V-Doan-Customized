@@ -1,0 +1,13 @@
+* FA38 SPICE models | PROXY, UNVERIFIED
+* Không có file model của hãng trong project; tải model Nexperia bị 403 (2026-12-03).
+* Tham số Gummel-Poon điển hình theo loại linh kiện (nhóm hFE C cho BC550C/BC557C), KHÔNG fit, KHÔNG đối chiếu file hãng.
+* 1N4148: card phổ biến (IS 2.52n, N 1.752, RS 0.568). Thay bằng model hãng khi có; chạy lại soul suite.
+.model BC550C NPN (IS=1.8e-14 BF=500 NF=1 VAF=60 IKF=0.1 ISE=5e-14 NE=1.5 BR=10 NR=1 VAR=20
++ RB=50 RE=0.5 RC=1 CJE=12e-12 VJE=0.6 MJE=0.33 CJC=4e-12 VJC=0.5 MJC=0.33 TF=0.6e-9 TR=50e-9)
+.model BC557C PNP (IS=2e-14 BF=400 NF=1 VAF=50 IKF=0.1 ISE=5e-14 NE=1.5 BR=8 NR=1 VAR=15
++ RB=50 RE=0.5 RC=1 CJE=14e-12 VJE=0.65 MJE=0.35 CJC=6e-12 VJC=0.5 MJC=0.35 TF=0.7e-9 TR=60e-9)
+.model 2N3019 NPN (IS=2e-13 BF=150 NF=1 VAF=100 IKF=0.5 ISE=1e-13 NE=1.5 BR=5 NR=1
++ RB=5 RE=0.2 RC=0.3 CJE=60e-12 VJE=0.7 MJE=0.35 CJC=12e-12 VJC=0.6 MJC=0.4 TF=0.6e-9 TR=40e-9)
+.model 2N2905A PNP (IS=6e-13 BF=200 NF=1 VAF=120 IKF=0.4 ISE=2e-13 NE=1.5 BR=5 NR=1
++ RB=5 RE=0.2 RC=0.3 CJE=30e-12 VJE=0.7 MJE=0.4 CJC=15e-12 VJC=0.6 MJC=0.4 TF=0.5e-9 TR=40e-9)
+.model 1N4148 D (IS=2.52e-9 N=1.752 RS=0.568 BV=100 IBV=0.1e-6 CJO=4e-12 M=0.333 VJ=0.75 TT=11.5e-9)

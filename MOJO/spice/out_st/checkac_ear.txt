@@ -1,0 +1,32 @@
+# netlist MOJO_R1.net sha256 97aa8f69 | BAT42 card spice/models_st.lib | gmk ac (diodes OPEN, no RL) = A, ngspice .ac (diodes in at 0 V, RL) = B
+== SYM_GLUE: ngspice 1 kHz -0.700 dB (RL 23000)
+# gmk 0.4.1 ear | A C:\Users\batroc\Desktop\Colour Strip 4 - V Doan Customized\MOJO\spice\out_st\gmkac_SYM_GLUE.csv | B C:\Users\batroc\Desktop\Colour Strip 4 - V Doan Customized\MOJO\spice\out_st\ac_SYM_GLUE.csv
+Gain/FR rộng băng (1 oct)      3.955 @      20 Hz  SỬA
+Đỉnh hẹp                       0.000 @   19320 Hz  BỎ QUA
+Dip hẹp                        0.000 @      20 Hz  BỎ QUA
+Pha (20 Hz-20 kHz)             0.281 @   20000 Hz  BỎ QUA
+=> SỬA
+
+== ASYM_GLUE: ngspice 1 kHz -0.469 dB (RL 23000)
+# gmk 0.4.1 ear | A C:\Users\batroc\Desktop\Colour Strip 4 - V Doan Customized\MOJO\spice\out_st\gmkac_ASYM_GLUE.csv | B C:\Users\batroc\Desktop\Colour Strip 4 - V Doan Customized\MOJO\spice\out_st\ac_ASYM_GLUE.csv
+Gain/FR rộng băng (1 oct)      3.723 @      20 Hz  SỬA
+Đỉnh hẹp                       0.000 @   19320 Hz  BỎ QUA
+Dip hẹp                        0.000 @      20 Hz  BỎ QUA
+Pha (20 Hz-20 kHz)             0.281 @   20000 Hz  BỎ QUA
+=> SỬA
+
+== SYM_MOJO: ngspice 1 kHz -9.854 dB (RL 23000)
+# gmk 0.4.1 ear | A C:\Users\batroc\Desktop\Colour Strip 4 - V Doan Customized\MOJO\spice\out_st\gmkac_SYM_MOJO.csv | B C:\Users\batroc\Desktop\Colour Strip 4 - V Doan Customized\MOJO\spice\out_st\ac_SYM_MOJO.csv
+Gain/FR rộng băng (1 oct)     13.096 @      20 Hz  SỬA
+Đỉnh hẹp                       0.702 @   20000 Hz  GHI (ABX nếu cần)
+Dip hẹp                        0.074 @    3629 Hz  BỎ QUA
+Pha (20 Hz-20 kHz)            39.714 @    8718 Hz  GHI (sửa nếu nhánh này cộng Blend)
+=> SỬA
+
+== ASYM_MOJO: ngspice 1 kHz -7.367 dB (RL 23000)
+# gmk 0.4.1 ear | A C:\Users\batroc\Desktop\Colour Strip 4 - V Doan Customized\MOJO\spice\out_st\gmkac_ASYM_MOJO.csv | B C:\Users\batroc\Desktop\Colour Strip 4 - V Doan Customized\MOJO\spice\out_st\ac_ASYM_MOJO.csv
+Gain/FR rộng băng (1 oct)     10.599 @      20 Hz  SỬA
+Đỉnh hẹp                       0.492 @   20000 Hz  GHI (ABX nếu cần)
+Dip hẹp                        0.066 @    3271 Hz  BỎ QUA
+Pha (20 Hz-20 kHz)            33.071 @    7504 Hz  GHI (sửa nếu nhánh này cộng Blend)
+=> SỬA

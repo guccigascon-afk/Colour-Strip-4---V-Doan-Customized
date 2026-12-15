@@ -1,0 +1,6 @@
+# netlist MOJO_R1.net sha256 97aa8f69 | ngspice 47 | BAT42 card spice/models_vishayfit.lib | RL 23000 ohm | op-amp ideal +/-14.0 V
+mode,rl_ohm,amp_dc_during_V,out_dc_end_burst_V,out_thump_peak_V,thump_tau63_s,out_at_1.3s_V
+ASYM_GLUE,11450,0.705723,0.397127,-0.296692,0.533802,-0.0455738
+ASYM_GLUE,22670,0.705722,0.453484,-0.243489,0.693911,-0.0576251
+ASYM_MOJO,11450,1.57959,0.902424,-0.775329,0.459198,-0.103562
+ASYM_MOJO,22670,1.57959,1.02686,-0.652478,0.577052,-0.130485

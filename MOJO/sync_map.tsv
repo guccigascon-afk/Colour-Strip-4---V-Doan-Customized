@@ -1,0 +1,15 @@
+kRsrc	-	fixture: trở ra của op-amp drive Palette (NE5532), 0.1 ohm [S] UNVERIFIED
+kRload	-	fixture: tải tại Mojo OUT (slot 3) = Rtop3 + (Rbot3 + R10 3k) || Zw, VR3.2 pot 20kA gang với drive (drive 0: Rtop3=0); Zw = R12 10k + Rtop4 + (Rbot4 + R14 4.7k) || R13 100k, VR4 = 2x20kA song song (10k) output trim; RL 11.45k..11.86k (drive 0) -> 22.65k..22.67k (drive max). Schematic Palette mkII Rev E trang 1-2 (đọc lại 8x 2026-12-03; thay giả định rheostat 3k..23k) [schematic] VERIFIED topology, tính tay
+kVcc	-	fixture: rail +/-16 V (Colour spec, Designer's Toolkit) [hãng]
+kVsat	-	fixture SPICE: swing ra NE5532 +/-14 V ở rail +/-16 V, tanh limit. Nguồn: onsemi NE5532/D Rev.2 (09/2013, MOJO/ref/onsemi_NE5532-D_rev2_2013.pdf) VOUT: RL>=2k @+/-15 V min +/-13 typ +/-13.5; RL>=600 @+/-18 V min +/-15 typ +/-16 -> khoảng hở rail 1.5-2 V -> +/-14 (min) .. +/-14.5 V (typ) ở +/-16 V (nội suy tuyến tính) [hãng, nội suy] UNVERIFIED tại +/-16 V
+kIsBAT42	-	BAT42 IS 6.671e-8 A: fit đường cong Vishay 85660 Rev2.2 Fig.2 (25 C), spice/bat42_fit.py [plot hãng] VERIFIED nguồn, fit tính tay
+kNBAT42	-	BAT42 N 1.0495: như trên [plot hãng] VERIFIED nguồn, fit tính tay
+kRsBAT42	-	BAT42 RS 3.219 ohm: như trên [plot hãng] VERIFIED nguồn, fit tính tay
+kRshunt	-	fixture SPICE: rò 1e12 ohm mỗi node (node hở khi switch ở vị trí khác) [S] giả định
+kAol	-	op-amp NE5532 behavioural Aol 1e5, Vsat·tanh [S] UNVERIFIED
+kRswOn	-	công tắc SYM/MOJO đóng 1 mohm (lý tưởng) [S] giả định
+kCjoBAT42	-	BAT42 CJO 13.698p (spice/bat42_fit.py, Vishay) [plot hãng] fit tính tay
+kMBAT42	-	BAT42 M 0.50005 (như trên)
+kVjBAT42	-	BAT42 VJ 0.38464 (như trên)
+kLearnAmp	-	DSP 4b: biên độ tín hiệu học thứ tự trụ LU thưa (p4b), 14 V = quanh rail kẹp Palette; thuật toán, không phải linh kiện [giả định]
+kLearnSec	-	DSP 4b: độ dài tín hiệu học thứ tự trụ (s); thuật toán [giả định]

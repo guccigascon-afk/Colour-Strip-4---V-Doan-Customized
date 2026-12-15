@@ -1,0 +1,16 @@
+R35	R35+RV1	ví dụ: hằng DSP = tổng hai ref (trimmer ở trị số danh định)
+kRon	-	ví dụ: không phải linh kiện netlist (DG412 Ron fixture 25 ohm) [S] UNVERIFIED
+kRsrc	-	fixture: trở ra op-amp drive Palette 0.1 ohm (= toneloc_spice.py) [S] UNVERIFIED
+kVa	-	fixture: A+ 16 V (Colour Designer's Toolkit +/-16 V) [hãng]
+kVee	-	fixture: rail âm 16 V cho NE5532 (Hyp C, TL_R4) [hãng]
+kRshunt	-	fixture SPICE: rò 1e12 ohm mỗi nút [S] giả định
+kRswOn	-	công tắc SLO đóng 1 mohm (lý tưởng) [S] giả định
+kAol	-	NE5532 (U_IO, TL_R4) behavioural: Aol 1e5, ra Vsat·tanh; thay macro SPICE [S] UNVERIFIED (trùng số với R_BE2 100k, không liên quan)
+kVsat	-	NE5532 swing +/-14 V ở rail +/-16 V (MOJO sync_map kVsat, onsemi NE5532/D nội suy) [hãng, nội suy] UNVERIFIED
+kTlIoGainDb	-	TL_IO_GAIN +15.2 dB: makeup đưa gain dưới threshold về unity (DECISIONS Block 6) [tính tay] UNVERIFIED, tham số có tên
+kQ5088_*	-	card 2N5088 = spice/models (toneloc_spice.py) [card công bố]
+kQ2907_*	-	card PN2907A cho TIS93 = spice/models [card công bố] proxy
+kJ5458_*	-	lớp target-fit 2N5458: VTO -4.1, BETA 3.569e-4 (= SPICE mốc TL_R3), gate diode IS/PB, CGS/CGD, RD/RS theo card SPICE; ngspice bỏ M -> grading 0.5 [fit HW] UNVERIFIED, bật tắt (--nofit / Cfg.tlFit)
+kJ5458typ_*	-	2N5458 typ (VTO -4.282, BETA 3.272e-4) khi tắt fit [S] UNVERIFIED
+kLearnAmp	-	DSP 4b: biên độ tín hiệu học thứ tự trụ LU thưa (p4b), 14 V = quanh rail kẹp Palette; thuật toán, không phải linh kiện [giả định]
+kLearnSec	-	DSP 4b: độ dài tín hiệu học thứ tự trụ (s); thuật toán [giả định]

@@ -1,0 +1,10 @@
+# netlist FA38_R1.net sha256 5d585125 | ngspice 47 | models PROXY UNVERIFIED (spice/models_proxy.lib) | RL 23000 ohm
+quantity,value
+out_dc_peak_after_burst_V,0.158637
+out_dc_at_0.5s_V,0.0261739
+out_dc_at_1.3s_V,-0.00124138
+out_dc_at_2.3s_V,-0.000168774
+fbc_shift_at_0.3s_V,-0.0189907
+fbc_tau63_s,0.496833
+b3_shift_at_0.3s_V,0.0206288
+e1_shift_at_0.3s_V,0.00059003

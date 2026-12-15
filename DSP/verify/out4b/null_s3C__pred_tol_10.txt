@@ -1,0 +1,9 @@
+# null4b s3C__pred_tol_10 | exe strip4b_cli.exe --pred --tol 10 | excerpt 00_dry 2.0-8.0 s x7.0632 | ngưỡng null -40.0 dB + ear BỎ QUA
+## C_chain_n20_slo_mojo_sym: FAIL | max|B-A|/max|A| -11.9 dB | os 8x | G 7.6667 7.6667 7.6667 | w 0.1236 0.1236 0.1176 | Zmod 22820 22820 22665 | T 1.0013 | 70.8 us/sample host | fails 6 | fallback 0 | LU flops fa 92 tl 168 mj 42 | weak 0 0 0 | Newton 2.20 it/module/inner
+   Null (B-A re A rms)            -35.6 dB  FAIL (ngưỡng -40)
+   Gain/FR rộng băng (1 oct)      0.067 @    2460 Hz  BỎ QUA
+   Đỉnh hẹp                       0.322 @    3732 Hz  GHI (ABX nếu cần)
+   Dip hẹp                        0.285 @    2632 Hz  BỎ QUA
+   Pha (20 Hz-20 kHz)             2.421 @    2913 Hz  BỎ QUA
+   => SỬA
+=> FAIL

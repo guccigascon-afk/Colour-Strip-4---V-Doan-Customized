@@ -1,0 +1,5 @@
+# netlist FA38_R1.net sha256 5d585125 | ngspice 47 | models VENDOR (spice/models_vendor.lib; BC557C->2N5087C card) | RL 23000 ohm
+in_peak_dbu_equiv,imd_smpte_pct,imd_db
+-10,0.0623095,-64.1089
+0,0.070553,-63.0297
+8,0.052972,-65.5191

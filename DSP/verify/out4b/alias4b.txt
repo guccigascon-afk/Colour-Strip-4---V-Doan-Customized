@@ -1,0 +1,3 @@
+# alias4b | --sub | sine 9100.0 Hz, 2 s, fs 48000, chuỗi --eng 111 --knob 10,10,10
+-12 dBFS: alias+nhiễu -100.5 dBc, đỉnh lớn nhất -103.6 dBc @ 1800 Hz |  substeps 0
+-2 dBFS: alias+nhiễu  -53.1 dBc, đỉnh lớn nhất  -61.0 dBc @ 1800 Hz |  substeps 1

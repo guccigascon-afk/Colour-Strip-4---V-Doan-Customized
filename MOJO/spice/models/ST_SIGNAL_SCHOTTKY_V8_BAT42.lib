@@ -1,0 +1,12 @@
+* Excerpt, verbatim, from STMicroelectronics ST_SIGNAL_SCHOTTKY_V8.LIB (Revision 8.0, DEC 2021)
+* Source: st.com/resource/en/spice_model/st_signal_schottky_diodes_pspice_models_v4.zip (BAT42 product page, CAD Resources)
+* Fetched 2026-12-03. Only the BAT42 (DO35) card is copied; ST disclaimer applies (see original zip).
+*******************************************************************
+* Model name       : BAT42
+* Description      : Small Signal Schottky Diode
+* Package type     : DO35
+*******************************************************************
+.MODEL BAT42 D IS=480.77E-6 N=4.9950 RS=40.150E-3 IKF=20.507
++ EG=.69 XTI=2 CJO=13.698E-12 M=.50005 VJ=.38464 ISR=10.010E-21
++ FC=0.5 NR=4.9950 TT=0
+*$

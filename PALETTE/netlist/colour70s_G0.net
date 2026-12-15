@@ -1,0 +1,184 @@
+# colour70s G0 — DIYRE 70's Character Colour bundle: Palette mkII (golden) + slot1 15IPS mkIII + slot2 DOA Colour 1.1/RED-25 + slot3 TM79 Rev B.
+# Sinh bằng tools/compose_bundle.py (không sửa tay). Chỉ đổi tên net, không đổi row/trị số; round-trip kiểm từng section.
+# Nguồn: PAL = colour_strip G1 c33a9220 (Palette golden 3 slot); IPS = colour_strip G4b 8a73ebaa; DOA = doa_G0 91fd24c9; TM79 = tm79_G2 10637fdc.
+# Chuỗi: XLR -> U3 THAT1256 -> PAL_CIN -> slot1 [U1B drive -> 15IPS -> VR1B] -> SW1B -> PAL_N2 -> slot2 [U1A -> DOA -> VR2B] -> SW2B -> PAL_N3
+#   -> slot3 [U5B -> TM79 -> VR3B] -> SW3B -> PAL_COUT -> SW4A -> trim VR4/U4A -> U2 THAT1646 -> XLR.
+# Net chung GND, VCC (+16 V), VEE (-16 V). Section TM79 giữ định dạng chân số của tm79_G2.
+
+.section PAL  Colour 500-Series Palette mkII (Rev E PCB; schematic Rev 1.1 10/9/2017)
+BRD1  CONN     EDGE500  1=?CHASSIS 2=PAL_OUTP 3=PAL_OUTN 4=GND 5=PAL_INN 6=PAL_INP 7=PAL_P16 8=GND 9=PAL_N16   # 500-series edge: Chassis, Out+, Out-, Gnd A, In-, In+, +16V, GND B, -16V
+F1    FUSE     UNSPEC   1=PAL_P16 2=VCC
+F2    FUSE     UNSPEC   1=PAL_N16 2=VEE
+C1    C_EL     220u     p=VCC n=GND
+C2    C_EL     220u     p=GND n=VEE
+CB1   C        100n     1=VCC 2=GND
+CB3   C        100n     1=VCC 2=GND
+CB5   C        100n     1=VCC 2=GND
+CB7   C        100n     1=VCC 2=GND
+CB2   C        100n     1=GND 2=VEE
+CB4   C        100n     1=GND 2=VEE
+CB6   C        100n     1=GND 2=VEE
+CB8   C        100n     1=GND 2=VEE
+# --- input: balanced receiver, gain -6 dB (THAT1256 datasheet), sense->out, ref->GND
+U3    LRX      THAT1256 INN=PAL_INN INP=PAL_INP OUT=PAL_U3O SENSE=PAL_U3O REF=GND VP=VCC VN=VEE
+C6    C_EL     100u     p=PAL_U3O n=PAL_CIN   # "Colour IN"
+# --- slot 1 (COLOUR1 = CTX): drive amp U1.2 + VR1.1, trim VR1.2 + R6, SW1.2 in/bypass, SW1.1 LED
+R1    R        47k      1=PAL_CIN 2=GND   # Component Sorting Sheet 2.3 ghi R1 = 4.7k: xung đột, theo schematic (HPF C6 0,03 vs 0,34 Hz, không nghe được)
+U1B   OPAMP    NE5532   IP=PAL_CIN IN=PAL_S1FB O=STRIP_IN VP=VCC VN=VEE   # U1.2; NE5532 theo sorting sheet
+VR1A  POT      20kA     CCW=STRIP_IN W=PAL_S1FB CW=PAL_S1G   # VR1.1 (dual gang với VR1B), Rf = CCW..W, Rg = W..CW + R7
+R7    R        3k       1=PAL_S1G 2=GND
+VR1B  POT      20kA     CCW=L1 W=PAL_S1W CW=PAL_S1R   # VR1.2
+R6    R        3k       1=PAL_S1R 2=GND
+SW1B  SW_SPDT  INOUT    C=PAL_N2 BYP=PAL_CIN ON=PAL_S1W   # SW1.2
+LED1  LED_RGB  UNSPEC   R=IPS_LR G=IPS_LG B=?NC_IPS_LB K=PAL_L1K   # CTX U1.3/U1.4 NC
+SW1A  SW_SPDT  INOUT    C=PAL_LEDBUS ON=PAL_L1K OFF=?NC   # SW1.1
+# --- slot 2 (COLOUR2 = SS VCA)
+R2    R        47k      1=PAL_N2 2=GND
+U1A   OPAMP    NE5532   IP=PAL_N2 IN=PAL_S2FB O=PAL_S2IN   # U1.1
+VR2A  POT      20kA     CCW=PAL_S2IN W=PAL_S2FB CW=PAL_S2G   # VR2.1
+R9    R        3k       1=PAL_S2G 2=GND
+VR2B  POT      20kA     CCW=L2 W=PAL_S2W CW=PAL_S2R   # VR2.2
+R8    R        3k       1=PAL_S2R 2=GND
+SW2B  SW_SPDT  INOUT    C=PAL_N3 BYP=PAL_N2 ON=PAL_S2W   # SW2.2
+LED2  LED_RGB  UNSPEC   R=DOA_LR G=DOA_LG B=DOA_LB K=PAL_L2K
+SW2A  SW_SPDT  INOUT    C=PAL_LEDBUS ON=PAL_L2K OFF=?NC   # SW2.1
+# --- slot 3 (COLOUR3 = 15IPS)
+R3    R        47k      1=PAL_N3 2=GND
+U5B   OPAMP    DUAL     IP=PAL_N3 IN=PAL_S3FB O=PAL_S3IN   # U5.2; sorting sheet chỉ có U1–U4 -> có thể là U4.2, UNVERIFIED
+VR3A  POT      20kA     CCW=PAL_S3IN W=PAL_S3FB CW=PAL_S3G   # VR3.1
+R11   R        3k       1=PAL_S3G 2=GND
+VR3B  POT      20kA     CCW=STRIP_OUT W=PAL_S3W CW=PAL_S3R   # VR3.2
+R10   R        3k       1=PAL_S3R 2=GND
+SW3B  SW_SPDT  INOUT    C=PAL_COUT BYP=PAL_N3 ON=PAL_S3W   # SW3.2 -> "Colour Out"
+LED3  LED_RGB  UNSPEC   R=?NC_TM_LR G=N_GREEN B=N_BLUE K=PAL_L3K
+SW3A  SW_SPDT  INOUT    C=PAL_LEDBUS ON=PAL_L3K OFF=?NC   # SW3.1
+# --- master bypass SW4, output trim/boost VR4 (dual, hai gang song song), U4.1 non-inverting 1+R4/R5
+SW4A  SW_SPDT  INOUT    C=PAL_R12A BYP=PAL_CIN ON=PAL_COUT   # SW4.1
+SW4B  SW_SPDT  LED      C=VEE A=?NC B=PAL_LEDBUS   # SW4.2
+R4DB  R        220k     1=PAL_LEDBUS 2=VEE   # schematic ghi "R4(DB)", trùng tên R4 -> đổi tên R4DB
+R12   R        10k      1=PAL_R12A 2=PAL_TA
+VR4A  POT      20kA     CW=PAL_TA W=PAL_TP CCW=PAL_TB   # VR4.1
+VR4B  POT      20kA     CW=PAL_TA W=PAL_TP CCW=PAL_TB   # VR4.2, wiper nối chung với VR4.1
+R14   R        4k7      1=PAL_TB 2=GND
+R13   R        100k     1=PAL_TP 2=GND
+U4A   OPAMP    NE5532   IP=PAL_TP IN=PAL_TN O=PAL_U4O VP=VCC VN=VEE   # U4.1
+R4    R        5k1      1=PAL_TN 2=PAL_U4O
+R5    R        3k       1=PAL_TN 2=GND
+C5    C_EL     100u     p=PAL_U4O n=PAL_U2IN
+U2    LDRV     THAT1646 IN=PAL_U2IN GND=GND OP=PAL_OUTP ON=PAL_OUTN SP=PAL_U2SP SN=PAL_U2SN VP=VCC VN=VEE   # assembly guide: kit mới dùng DRV134 cho U2
+C3    C_EL     100u     p=PAL_OUTP n=PAL_U2SP
+C4    C_EL     100u     p=PAL_U2SN n=PAL_OUTN
+
+.section IPS  15IPS mkIII
+U1    CONN     COLOUR8  IN=STRIP_IN OUT=L1 GND=GND VCC=VCC VEE=VEE LR=IPS_LR LG=IPS_LG LB=-   # U1.4 NC
+C7    C_EL     100u     p=VCC n=GND
+C5    C_EL     100u     p=GND n=VEE
+R     R        47k      1=IPS_LR 2=VCC   # LED R (U1.2)
+G     R        220k     1=IPS_LG 2=VCC   # LED G (U1.3)
+# --- Sallen-Key HPF unity (C4,C3,R8,R12) quanh discrete op-amp follower
+C4    C        100n     1=STRIP_IN 2=IPS_A
+C3    C        100n     1=IPS_A 2=IPS_B
+R12   R        100k     1=IPS_B 2=GND
+R8    R        15k      1=IPS_A 2=IPS_X
+R11   R        22k      1=VCC 2=IPS_TAIL   # tail LTP
+T7    PNP      BC327    C=IPS_T7C B=IPS_B E=IPS_TAIL   # +in
+T2    PNP      BC327    C=VEE B=IPS_X E=IPS_TAIL   # -in = output (100% FB)
+R2    R        2k7      1=IPS_T7C 2=VEE
+T4    NPN      BC337    C=IPS_X B=IPS_T7C E=VEE   # VAS
+C2    C        22p      1=IPS_T7C 2=IPS_X   # Miller comp
+R4    R        68R      1=VCC 2=IPS_E1
+T5    PNP      BC327    C=IPS_B1 B=IPS_E1 E=VCC   # current-source regulator
+T1    PNP      BC327    C=IPS_X B=IPS_B1 E=IPS_E1   # VAS load ~Vbe/R4
+R3    R        22k      1=IPS_B1 2=VEE
+# --- clipper shunt
+R7    R        470R     1=IPS_X 2=IPS_Y
+R6    R        470R     1=IPS_Y 2=IPS_D1
+D7    D        BAT42    A=IPS_D2 K=IPS_D1
+D8    D        BAT42    A=IPS_D1 K=IPS_D2
+D6    D        BAT42    A=IPS_D3 K=IPS_D2
+D5    D        BAT42    A=IPS_D2 K=IPS_D3
+D3    D        1N914    A=IPS_D4 K=IPS_D3
+D4    D        1N914    A=IPS_D3 K=IPS_D4
+D2    D        1N914    A=GND K=IPS_D4
+D1    D        1N914    A=IPS_D4 K=GND
+# --- output follower, current-sink bias
+T6    NPN      BC337    C=VCC B=IPS_Y E=IPS_Z
+T3    NPN      BC337    C=IPS_Z B=IPS_W E=IPS_E3
+R1    R        470R     1=IPS_E3 2=VEE
+R5    R        10k      1=VCC 2=IPS_W
+LED1  LED      UNSPEC   A=IPS_W K=VEE   # màu/Vf không ghi -> gap
+C1    C        100n     1=IPS_W 2=VEE
+R9    R        100R     1=IPS_Z 2=IPS_C6P
+C6    C_EL     100u     p=IPS_C6P n=L1
+R10   R        100k     1=L1 2=GND
+
+
+.section DOA  DOA Colour 1.1
+P1    CONN     COLOUR8  IN=PAL_S2IN GND=GND OUT=L2 LR=DOA_LR LG=DOA_LG LB=DOA_LB VCC=VCC VEE=VEE   # P1-1 IN, -2 GND, -3 OUT, -4 RED, -5 GREEN, -6 BLUE, -7 V+, -8 V-
+# --- nguồn DOA: RC 68R / 100u mỗi rail (rail DOA = rail Palette - I*68R)
+RS1   R        68R      1=VCC 2=DOA_VP   # "R5-" trên schematic
+C1    C_EL     100u     p=DOA_VP n=GND   # 100/25 NHG
+RS2   R        68R      1=VEE 2=DOA_VN   # "R-" trên schematic
+C2    C_EL     100u     p=GND n=DOA_VN   # 100/25 NHG, + phía GND
+# --- đường tín hiệu: non-inverting, gain 1+R6/R7, hồi tiếp lấy SAU R5, C4 hồi tiếp HF trực tiếp từ chân O
+R3    R        150R     1=PAL_S2IN 2=DOA_N1
+C3    C_EL     100u     p=DOA_N1 n=DOA_INP   # schematic 10u (vẽ không cực); sorting 100uF có cực. Chiều cực UNVERIFIED (DC 2 phía ≈ 0 V)
+R4    R        47k      1=DOA_INP 2=GND
+C5    C        100p     1=DOA_INP 2=GND   # C0G
+DOA1  DOA      RED-25   P=DOA_INP N=DOA_INN O=DOA_O VP=DOA_VP VN=DOA_VN   # U1; RED-25 theo assembly guide
+C4    C        100p     1=DOA_INN 2=DOA_O   # C0G
+R7    R        4k7      1=DOA_INN 2=GND   # schematic "2k/4.7k", sorting 4.7k
+R6    R        10k      1=DOA_INN 2=DOA_X
+R5    R        68R      1=DOA_O 2=DOA_X
+# --- ra: R8 + C6 nối tiếp, R9 xuống GND tại OUT (chia áp ~ -9,4 dB bù gain +9,9 dB)
+R8    R        390R     1=DOA_X 2=DOA_N2
+C6    C        470u     1=DOA_N2 2=L2   # 470uF 10 V không cực (guide 3.2)
+R9    R        200R     1=L2 2=GND   # schematic "82R/200R", sorting 200R
+# --- LED (không thuộc đường audio). Nút chung vẽ ký hiệu rail; gán VCC như CTX R7 (UNVERIFIED)
+R1    R        220k     1=VCC 2=DOA_LR   # RED
+RB    R        470k     1=VCC 2=DOA_LB   # "R--" BLUE; sorting chỉ có B,R 220k -> lệch, không ảnh hưởng audio
+R2    R        220k     1=VCC 2=DOA_LG   # GREEN; sorting không có -> không lắp?
+
+.section TM79
+
+# --- I/O + nguồn (Colour 8-pin header) ---
+P1    CONN     8pin     1=PAL_S3IN 2=GND 3=STRIP_OUT 4=?RED 5=N_GREEN 6=N_BLUE 7=VCC 8=VEE
+
+# --- Tầng vào U1A: inverting, pre-emphasis (C6 || R7) ---
+R6    R        220k     1=PAL_S3IN 2=GND
+C5    C_EL     47u      P=PAL_S3IN N=N_C5N   # 47/25 FG, + phía IN
+R7    R        10k      1=N_C5N 2=N_U1A_INV
+C6    C        3n3      1=N_C5N 2=N_U1A_INV   # Kemet R82, song song R7
+R9    R        10k      1=N_U1A_INV 2=N_U1A_OUT
+C7    C        22p      1=N_U1A_INV 2=N_U1A_OUT   # C0G, song song R9
+R8    R        5k1      1=N_U1A_NI 2=GND
+U1A   OPAMP    CA3240   2=N_U1A_INV 3=N_U1A_NI 1=N_U1A_OUT
+
+# --- Khối linh hồn: T1 -> clipper 2N7000 + R10 -> T2 ---
+T1    XFMR     2:1      P=N_U1A_OUT PD=GND SA=N_CLIP_TOP SAD=N_CLIP_BOT SB=N_CLIP_TOP SBD=N_CLIP_BOT   # 2 cuộn thứ cấp song song, cùng pha
+Q1    NMOS     2N7000   D=N_CLIP_TOP G=N_CLIP_TOP S=N_CLIP_BOT   # diode-connected, dẫn khi TOP>BOT
+Q2    NMOS     2N7000   D=N_CLIP_BOT G=N_CLIP_BOT S=N_CLIP_TOP   # diode-connected, dẫn khi BOT>TOP
+R10   R        68R      1=N_CLIP_TOP 2=N_CLIP_BOT
+T2    XFMR     1:2      PA=N_CLIP_TOP PAD=N_CLIP_BOT PB=N_CLIP_TOP PBD=N_CLIP_BOT S=N_T2_SEC SD=GND   # 2 cuộn sơ cấp song song, cùng pha
+
+# --- Tầng ra U1B: inverting, de-emphasis (C8 || R13) ---
+R11   R        910R     1=N_T2_SEC 2=N_U1B_INV
+R13   R        3k       1=N_U1B_INV 2=N_U1B_OUT
+C8    C        10n      1=N_U1B_INV 2=N_U1B_OUT   # BC MKT370, song song R13
+R12   R        750R     1=N_U1B_NI 2=GND
+U1B   OPAMP    CA3240   6=N_U1B_INV 5=N_U1B_NI 7=N_U1B_OUT
+C9    C_EL     47u      N=N_U1B_OUT P=STRIP_OUT   # 47/25 FG, + phía OUT (theo hình vẽ)
+R14   R        220k     1=STRIP_OUT 2=GND
+
+# --- Nguồn ---
+C3    C_EL     100u     P=VCC N=GND   # 100/25 NHG
+C4    C_EL     100u     P=GND N=VEE   # 100/25 NHG
+R5    R        82R      1=VCC 2=N_VCC_IC
+R4    R        82R      1=VEE 2=N_VEE_IC
+C1    C        100n     1=N_VCC_IC 2=GND   # 0.1 WIMA
+C2    C        100n     1=N_VEE_IC 2=GND   # 0.1 WIMA
+U1P   OPAMP_PWR CA3240   8=N_VCC_IC 4=N_VEE_IC   # pin 8/4 theo pinout dual DIP8 chuẩn (datasheet), schematic không ghi số
+
+# --- LED Colour (không thuộc đường tín hiệu) ---
+R3    R        220k     1=?LED_COM 2=N_BLUE   # LED_COM: ký hiệu supply không tên trên schematic
+R2    R        220k     1=?LED_COM 2=N_GREEN

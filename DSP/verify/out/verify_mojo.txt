@@ -1,0 +1,53 @@
+== MOJO (MOJO_R1 97aa8f69) fixture RL 23k, Rsrc 0.1, ±16 V, op-amp ±14 V tanh
+[FR mojo_SYM_GLUE] mojo: 2097152 samples, 1.85 s wall (0.9 us/sample), newton avg 1.04 it, fails 0
+    Gain/FR rộng băng (1 oct)      0.017 @   20000 Hz  BỎ QUA
+    Đỉnh hẹp                       0.000 @      21 Hz  BỎ QUA
+    Dip hẹp                        0.000 @   20000 Hz  BỎ QUA
+    Pha (20 Hz-20 kHz)             0.001 @   20000 Hz  BỎ QUA
+    => BỎ QUA
+[FR mojo_ASYM_GLUE] mojo: 2097152 samples, 1.62 s wall (0.8 us/sample), newton avg 1.00 it, fails 0
+    Gain/FR rộng băng (1 oct)      0.011 @      20 Hz  BỎ QUA
+    Đỉnh hẹp                       0.000 @    3546 Hz  BỎ QUA
+    Dip hẹp                        0.000 @   20000 Hz  BỎ QUA
+    Pha (20 Hz-20 kHz)             0.001 @    5012 Hz  BỎ QUA
+    => BỎ QUA
+[FR mojo_SYM_MOJO] mojo: 2097152 samples, 1.65 s wall (0.8 us/sample), newton avg 1.00 it, fails 0
+    Gain/FR rộng băng (1 oct)      0.053 @   20000 Hz  BỎ QUA
+    Đỉnh hẹp                       0.003 @   13828 Hz  BỎ QUA
+    Dip hẹp                        0.022 @   20000 Hz  BỎ QUA
+    Pha (20 Hz-20 kHz)             0.101 @   19544 Hz  BỎ QUA
+    => BỎ QUA
+[FR mojo_ASYM_MOJO] mojo: 2097152 samples, 1.61 s wall (0.8 us/sample), newton avg 1.00 it, fails 0
+    Gain/FR rộng băng (1 oct)      0.053 @   20000 Hz  BỎ QUA
+    Đỉnh hẹp                       0.003 @   13828 Hz  BỎ QUA
+    Dip hẹp                        0.022 @   20000 Hz  BỎ QUA
+    Pha (20 Hz-20 kHz)             0.102 @   19544 Hz  BỎ QUA
+    => BỎ QUA
+  SYM_GLUE  -30 dBu gain DSP  +3.203 SPICE  +3.203 (Δ +0.000) | H2 -215.6/-141.4 SỬA H3  -69.2/ -69.2 BỎ QUA H4 -222.3/-149.3 SỬA H5 -105.0/-105.0 BỎ QUA
+  SYM_GLUE  -20 dBu gain DSP  +3.080 SPICE  +3.079 (Δ +0.001) | H2 -185.8/-141.5 SỬA H3  -44.5/ -44.5 BỎ QUA H4 -194.3/-148.9 SỬA H5  -66.1/ -66.1 BỎ QUA
+  SYM_GLUE  -10 dBu gain DSP  +1.847 SPICE  +1.846 (Δ +0.001) | H2 -154.7/-121.1 SỬA H3  -27.5/ -27.5 BỎ QUA H4 -177.5/-118.3 SỬA H5  -40.3/ -40.3 BỎ QUA
+  SYM_GLUE   +0 dBu gain DSP  +0.325 SPICE  +0.324 (Δ +0.001) | H2 -148.2/-113.9 SỬA H3  -29.4/ -29.4 BỎ QUA H4 -165.1/-122.1 SỬA H5  -35.8/ -35.8 BỎ QUA
+  SYM_GLUE  +12 dBu gain DSP  -0.548 SPICE  -0.549 (Δ +0.001) | H2 -146.5/-140.3 SỬA H3  -37.8/ -37.8 BỎ QUA H4 -160.8/-148.9 SỬA H5  -43.0/ -43.0 BỎ QUA
+  SYM_GLUE  +18 dBu gain DSP  -0.734 SPICE  -0.735 (Δ +0.001) | H2 -146.2/-136.7 SỬA H3  -42.8/ -42.8 BỎ QUA H4 -160.5/-147.4 SỬA H5  -47.8/ -47.8 BỎ QUA
+  ASYM_GLUE -30 dBu gain DSP  +3.229 SPICE  +3.228 (Δ +0.001) | H2  -61.2/ -61.2 BỎ QUA H3  -75.2/ -75.2 BỎ QUA H4  -91.8/ -91.9 BỎ QUA H5 -111.0/-111.1 BỎ QUA
+  ASYM_GLUE -20 dBu gain DSP  +3.167 SPICE  +3.167 (Δ +0.000) | H2  -44.0/ -44.0 BỎ QUA H3  -50.5/ -50.5 BỎ QUA H4  -59.7/ -59.7 BỎ QUA H5  -72.2/ -72.2 BỎ QUA
+  ASYM_GLUE -10 dBu gain DSP  +2.578 SPICE  +2.578 (Δ +0.001) | H2  -25.9/ -25.9 BỎ QUA H3  -34.3/ -34.3 BỎ QUA H4  -66.7/ -66.7 BỎ QUA H5  -47.1/ -47.1 BỎ QUA
+  ASYM_GLUE  +0 dBu gain DSP  +1.912 SPICE  +1.912 (Δ +0.000) | H2  -21.4/ -21.4 BỎ QUA H3  -37.0/ -37.0 BỎ QUA H4  -37.7/ -37.7 BỎ QUA H5  -43.4/ -43.4 BỎ QUA
+  ASYM_GLUE +12 dBu gain DSP  +1.559 SPICE  +1.558 (Δ +0.001) | H2  -20.2/ -20.2 BỎ QUA H3  -45.9/ -45.9 BỎ QUA H4  -34.6/ -34.6 BỎ QUA H5  -51.1/ -51.1 BỎ QUA
+  ASYM_GLUE +18 dBu gain DSP  +1.487 SPICE  +1.486 (Δ +0.001) | H2  -20.1/ -20.1 BỎ QUA H3  -51.0/ -51.0 BỎ QUA H4  -34.2/ -34.2 BỎ QUA H5  -56.1/ -56.1 BỎ QUA
+  SYM_MOJO  -30 dBu gain DSP  +2.952 SPICE  +2.951 (Δ +0.001) | H2 -216.5/-141.2 SỬA H3  -71.3/ -71.3 BỎ QUA H4 -235.6/-148.3 SỬA H5 -108.5/-108.5 BỎ QUA
+  SYM_MOJO  -20 dBu gain DSP  +2.828 SPICE  +2.827 (Δ +0.001) | H2 -184.9/-141.2 SỬA H3  -45.4/ -45.4 BỎ QUA H4 -194.2/-148.0 SỬA H5  -65.7/ -65.7 BỎ QUA
+  SYM_MOJO  -10 dBu gain DSP  +0.189 SPICE  +0.188 (Δ +0.001) | H2 -140.4/-117.1 SỬA H3  -19.8/ -19.9 BỎ QUA H4 -154.9/-111.9 SỬA H5  -36.9/ -36.9 BỎ QUA
+  SYM_MOJO   +0 dBu gain DSP  -5.335 SPICE  -5.336 (Δ +0.001) | H2 -128.6/ -89.8 SỬA H3  -16.3/ -16.3 BỎ QUA H4 -146.2/ -90.3 SỬA H5  -23.8/ -23.8 BỎ QUA
+  SYM_MOJO  +12 dBu gain DSP -10.522 SPICE -10.522 (Δ +0.000) | H2 -122.3/-117.0 BỎ QUA H3  -20.1/ -20.2 BỎ QUA H4 -136.7/-115.1 SỬA H5  -25.7/ -25.7 BỎ QUA
+  SYM_MOJO  +18 dBu gain DSP -12.062 SPICE -12.063 (Δ +0.001) | H2 -120.7/-114.3 SỬA H3  -23.8/ -23.8 BỎ QUA H4 -134.8/-117.4 SỬA H5  -29.0/ -29.0 BỎ QUA
+  ASYM_MOJO -30 dBu gain DSP  +2.977 SPICE  +2.976 (Δ +0.001) | H2  -62.3/ -62.3 BỎ QUA H3  -77.3/ -77.3 BỎ QUA H4  -94.9/ -94.9 BỎ QUA H5 -114.5/-113.3 BỎ QUA
+  ASYM_MOJO -20 dBu gain DSP  +2.915 SPICE  +2.913 (Δ +0.001) | H2  -44.4/ -44.4 BỎ QUA H3  -51.4/ -51.5 BỎ QUA H4  -60.6/ -60.7 BỎ QUA H5  -71.8/ -71.8 BỎ QUA
+  ASYM_MOJO -10 dBu gain DSP  +1.705 SPICE  +1.704 (Δ +0.001) | H2  -19.9/ -19.9 BỎ QUA H3  -27.4/ -27.4 BỎ QUA H4  -40.8/ -40.9 BỎ QUA H5  -44.3/ -44.4 BỎ QUA
+  ASYM_MOJO  +0 dBu gain DSP  -0.207 SPICE  -0.208 (Δ +0.001) | H2  -13.0/ -13.0 BỎ QUA H3  -27.1/ -27.2 BỎ QUA H4  -31.3/ -31.3 BỎ QUA H5  -34.4/ -34.4 BỎ QUA
+  ASYM_MOJO +12 dBu gain DSP  -1.357 SPICE  -1.358 (Δ +0.001) | H2  -10.9/ -10.9 BỎ QUA H3  -33.0/ -33.0 BỎ QUA H4  -26.4/ -26.4 BỎ QUA H5  -37.3/ -37.3 BỎ QUA
+  ASYM_MOJO +18 dBu gain DSP  -1.604 SPICE  -1.606 (Δ +0.001) | H2  -10.5/ -10.5 BỎ QUA H3  -35.4/ -35.5 BỎ QUA H4  -25.7/ -25.7 BỎ QUA H5  -38.9/ -38.9 BỎ QUA
+[burst ASYM_GLUE RL 11450] thump DSP -0.2968 V SPICE -0.2967 V | τ63 DSP 0.534 s SPICE 0.534 s
+[burst ASYM_GLUE RL 22670] thump DSP -0.2436 V SPICE -0.2435 V | τ63 DSP 0.694 s SPICE 0.694 s
+[burst ASYM_MOJO RL 11450] thump DSP -0.7901 V SPICE -0.7753 V | τ63 DSP 0.449 s SPICE 0.459 s
+[burst ASYM_MOJO RL 22670] thump DSP -0.6672 V SPICE -0.6525 V | τ63 DSP 0.562 s SPICE 0.577 s

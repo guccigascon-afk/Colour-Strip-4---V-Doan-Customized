@@ -1,0 +1,4 @@
+# netlist TL_R2.net sha256 7d0a0823 | ngspice 47 | models_m62v_fit.lib (2N5458 PROXY+FIT Vp 4.1 UNVERIFIED) | A+ 16.0 V
+phase,gain_first_db,gain_final_db,within2db_ms,tau63_ms
+attack,-30.9812,-39.1371,354.49,0.6149
+release,-22.4317,-19.2995,766.491,754.866

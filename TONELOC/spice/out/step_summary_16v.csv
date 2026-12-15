@@ -1,0 +1,4 @@
+# netlist M62V_R1.net sha256 f62de434 | ngspice 47 | models_m62v_fit.lib (2N5458 PROXY+FIT Vp 4.1 UNVERIFIED) | A+ 16.0 V
+phase,gain_first_db,gain_final_db,within2db_ms,tau63_ms
+attack,-52.3967,-26.5726,555.865,1.3649
+release,-6.90691,-6.64376,272.366,282.366

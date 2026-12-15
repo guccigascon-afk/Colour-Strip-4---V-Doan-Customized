@@ -1,0 +1,17 @@
+{
+ "params": [
+  {"id": "drive1", "name": "Colour 1 FA38 drive", "type": "float"},
+  {"id": "in1", "name": "Colour 1 FA38 in", "type": "bool"},
+  {"id": "drive2", "name": "Colour 2 Toneloc drive", "type": "float"},
+  {"id": "in2", "name": "Colour 2 Toneloc in", "type": "bool"},
+  {"id": "drive3", "name": "Colour 3 Mojo drive", "type": "float"},
+  {"id": "in3", "name": "Colour 3 Mojo in", "type": "bool"},
+  {"id": "master", "name": "Master in", "type": "bool"},
+  {"id": "trim", "name": "Output trim", "type": "float"},
+  {"id": "tlslo", "name": "Toneloc SLO", "type": "bool", "hostOnly": true},
+  {"id": "tlfit", "name": "Toneloc 2N5458 fit", "type": "bool", "hostOnly": true},
+  {"id": "mojosym", "name": "Mojo SYM", "type": "bool", "hostOnly": true},
+  {"id": "mojomode", "name": "Mojo MOJO", "type": "bool", "hostOnly": true},
+  {"id": "bypass", "name": "Bypass", "type": "bool", "bypass": true}
+ ]
+}

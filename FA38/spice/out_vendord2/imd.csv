@@ -1,0 +1,5 @@
+# netlist FA38_R1.net sha256 5d585125 | ngspice 47 | models VENDORD2 (spice/models_vendord2.lib; BC557C->BC560C card) | RL 23000 ohm
+in_peak_dbu_equiv,imd_smpte_pct,imd_db
+-10,0.0830012,-61.6183
+0,0.12347,-58.1688
+8,0.0368738,-68.6656

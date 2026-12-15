@@ -1,0 +1,30 @@
+# null4b s6_product | exe strip4b_cli.exe --product | ref strip4b --sub | excerpt 00_dry 2.0-8.0 s x7.0632 | ngưỡng null -40.0 dB + ear BỎ QUA
+## A_chain_n0: PASS | max|B-A|/max|A| -41.7 dB | os 8x | G 1.0000 1.0000 1.0000 | w 1.0000 1.0000 1.0000 | Zmod 15443 15443 11707 | T 1.0013 | 52.2 us/sample host | fails 0 | fallback 0 | LU flops fa 88 tl 168 mj 42 | weak 0 0 0 | Newton 1.66 it/module/inner | fails fa 0 tl 0 mj 0 | substeps 0
+   Null (B-A re A rms)            -60.1 dB  PASS (ngưỡng -40)
+   Gain/FR rộng băng (1 oct)      0.002 @      23 Hz  BỎ QUA
+   Đỉnh hẹp                       0.001 @    1196 Hz  BỎ QUA
+   Dip hẹp                        0.001 @    5990 Hz  BỎ QUA
+   Pha (20 Hz-20 kHz)             0.010 @      23 Hz  BỎ QUA
+   => BỎ QUA
+## B_chain_n10: PASS | max|B-A|/max|A| -39.0 dB | os 8x | G 1.7692 1.7692 1.7692 | w 0.5045 0.5045 0.4569 | Zmod 20183 20183 18413 | T 1.0013 | 52.2 us/sample host | fails 0 | fallback 0 | LU flops fa 88 tl 168 mj 42 | weak 0 0 0 | Newton 1.67 it/module/inner | fails fa 0 tl 0 mj 0 | substeps 0
+   Null (B-A re A rms)            -55.3 dB  PASS (ngưỡng -40)
+   Gain/FR rộng băng (1 oct)      0.005 @      23 Hz  BỎ QUA
+   Đỉnh hẹp                       0.002 @    1237 Hz  BỎ QUA
+   Dip hẹp                        0.002 @     346 Hz  BỎ QUA
+   Pha (20 Hz-20 kHz)             0.023 @      23 Hz  BỎ QUA
+   => BỎ QUA
+## C_chain_n20_slo_mojo_sym: PASS | max|B-A|/max|A| -32.8 dB | os 8x | G 7.6667 7.6667 7.6667 | w 0.1236 0.1236 0.1176 | Zmod 22820 22820 22665 | T 1.0013 | 59.9 us/sample host | fails 0 | fallback 0 | LU flops fa 88 tl 168 mj 42 | weak 0 0 0 | Newton 1.88 it/module/inner | fails fa 0 tl 0 mj 0 | substeps 3
+   Null (B-A re A rms)            -48.7 dB  PASS (ngưỡng -40)
+   Gain/FR rộng băng (1 oct)      0.010 @     110 Hz  BỎ QUA
+   Đỉnh hẹp                       0.063 @   16890 Hz  BỎ QUA
+   Dip hẹp                        0.064 @    5174 Hz  BỎ QUA
+   Pha (20 Hz-20 kHz)             0.478 @    6337 Hz  BỎ QUA
+   => BỎ QUA
+## D_chain_n10_nofit_mojo: PASS | max|B-A|/max|A| -44.2 dB | os 8x | G 1.7692 1.7692 1.7692 | w 0.5045 0.5045 0.4569 | Zmod 20183 20183 18413 | T 1.0013 | 52.9 us/sample host | fails 0 | fallback 0 | LU flops fa 88 tl 168 mj 42 | weak 0 0 0 | Newton 1.66 it/module/inner | fails fa 0 tl 0 mj 0 | substeps 0
+   Null (B-A re A rms)            -61.8 dB  PASS (ngưỡng -40)
+   Gain/FR rộng băng (1 oct)      0.001 @      23 Hz  BỎ QUA
+   Đỉnh hẹp                       0.001 @    1237 Hz  BỎ QUA
+   Dip hẹp                        0.002 @    5990 Hz  BỎ QUA
+   Pha (20 Hz-20 kHz)             0.016 @      23 Hz  BỎ QUA
+   => BỎ QUA
+=> PASS

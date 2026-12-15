@@ -1,0 +1,3 @@
+* Sensitivity variant: vendor BJTs + common 1N4148 card (IS 2.52n N 1.752) instead of Cordell 1N4148C
+.include models_vendor.lib
+.model 1N4148 D (IS=2.52e-9 N=1.752 RS=0.568 BV=100 IBV=0.1e-6 CJO=4e-12 M=0.333 VJ=0.75 TT=11.5e-9)

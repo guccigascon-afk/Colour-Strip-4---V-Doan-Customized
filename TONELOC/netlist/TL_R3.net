@@ -1,0 +1,65 @@
+# Toneloc Colour TL_R3 | audit 2026-12-03 (BOM 1.0 đếm bằng script): C_O/C_D/C_45/C_56/C_57 2u -> 4.7u (BOM 4.7uF x5, không có 2uF), bỏ Q8 aux + C_8/C_AUX (BOM không có 680k/150k/5u, chỉ 4 NPN), R_REL giữ TL_REL 3.3M (BOM-only 1M cho recovery 174 ms) | trước: TL_R2 7d0a0823
+# Nguồn topology + trị số: schematics/Shure_M62V_guide_en-US.pdf trang 6 "Circuit Diagram / Parts List" (pubs.shure.com/guide/M62V/en-US.pdf).
+# Trace 2026-12-03 từ ảnh CCITT gốc 1274x1649 (giải mã G4, xoay 90°). Parts List đối chiếu một lần: Q1-Q5,Q8 NPN "similar to 2N5088",
+#   Q6,Q7 PNP TI TIS93, Q9 N-JFET Motorola 2N5458, R1 pot 50k audio, T1/T2 transformer, S1-S4 switch.
+# BỎ khỏi netlist (không phải mạch điện tử lõi, Toneloc không có): T1/T2 + S1/S2 (impedance), S3 master/bypass + nguồn 9 V/28 V/10k½W,
+#   R1 input pot (coi ở max: IN = đầu nóng), 10 Ω ½W circuit-common→chassis, mạng DISTANCE SELECTOR (12k, 22k, 5.6k, S4):
+#   cố định vị trí 18" (DS nối thẳng D) — Toneloc 1.0 BOM không có 12k/5.6k.
+# Pin BJT: B C E. Pin JFET: D G S (D/S đối xứng). Cổng: IN, OUT_E (mic out trước T2), AUX, 0V, A+ (rail pin/nguồn).
+# Mức: A+ = 9 V (pin) theo datasheet; electrolytic ghi "+" theo schematic.
+.section MAIN 1
+# --- Nguồn nội bộ
+R_AB  R      2.2k   1=A+ 2=B+
+C_A   C_EL   250u   1=A+ 2=0V              # 250x16V, + phía A+
+C_B   C_EL   100u   1=B+ 2=0V              # 100x10V, + phía B+
+# --- Gain cell: 33k nối tiếp + JFET shunt về node S (AC ground)
+R_PADS R     4k     1=IN 2=INP           # TL_SC_GAIN placeholder, fit threshold -17 dBu tại IN (UNVERIFIED)
+R_PADG R     1k     1=INP 2=0V
+R_IN  R      33k    1=INP 2=NA
+C_IN  C      0.1u   1=NA 2=IN2
+Q9    NJF    2N5458 D=IN2 G=G9 S=S
+R_DS  R      330k   1=IN2 2=S              # nối song song kênh D-S (không phải drain→gate)
+R_G   R      1M     1=CTL 2=G9             # gate ← node control C của detector
+R_SB  R      33k    1=B+ 2=S               # bias source: S ≈ B+·120/153
+R_SG  R      120k   1=S 2=0V
+C_S   C_EL   10u    1=S 2=0V               # 10x10V, + phía S
+# --- Main amp Q1/Q2: Darlington follower, bootstrap 1M∥680p
+C_C1  C      0.01u  1=IN2 2=B1
+R_CC  R      3.3k   1=B+ 2=NC1
+R_B1  R      2.7M   1=NC1 2=B1
+Q1    NPN    2N5088 B=B1 C=NC1 E=B2
+Q2    NPN    2N5088 B=B2 C=NC1 E=OUT1
+R_BE2 R      100k   1=B2 2=OUT1
+R_FB  R      1M     1=OUT1 2=B1
+C_FB  C      680p   1=OUT1 2=B1
+R_E2  R      4.7k   1=OUT1 2=0V
+C_O   C_EL   4.7u     1=OUT1 2=DS            # 2x15V, + phía OUT1   # BOM 1.0: 4.7uF x5 (C3,C6,C10,C11,C12)
+R_E   R      3.3k   1=DS 2=OUT_E           # "E" → S3 → T2 (mic out)
+# --- Sidechain amp Q3 (B+), Q4 (A+): feedback từ output (DS) — mạch feedback compressor
+R_D   R      4.7k   1=DS 2=N3              # D = DS ở vị trí 18"
+C_D   C_EL   4.7u     1=B4 2=N3              # hyp B: Q3 bỏ, DS -> 4.7k -> C_D -> Q4              # 2x15V, + phía B3   # BOM 1.0: 4.7uF x5 (C3,C6,C10,C11,C12)
+R_C4  R      22k    1=A+ 2=C4
+R_CB4 R      1M     1=C4 2=B4
+R_BE4 R      220k   1=B4 2=E4
+R_E4  R      680    1=E4 2=0V
+Q4    NPN    2N5088 B=B4 C=C4 E=E4
+# --- Phase splitter Q5 + full-wave PNP rectifier Q6/Q7 → node control C (1M ∥ 2µ)
+C_45  C_EL   4.7u     1=C4 2=B5              # + phía C4   # BOM 1.0: 4.7uF x5 (C3,C6,C10,C11,C12)
+R_B5A R      470k   1=A+ 2=B5
+R_B5B R      180k   1=B5 2=0V
+R_C5  R      10k    1=A+ 2=C5
+R_E5  R      10k    1=E5 2=0V
+Q5    NPN    2N5088 B=B5 C=C5 E=E5
+C_56  C_EL   4.7u     1=B6 2=C5              # 2x15, + phía B6   # BOM 1.0: 4.7uF x5 (C3,C6,C10,C11,C12)
+R_B6  R      47k    1=A+ 2=B6
+R_E6  R      39     1=A+ 2=E6
+Q6    PNP    TIS93  B=B6 C=CTL E=E6
+C_57  C_EL   4.7u     1=B7 2=E5              # 2x15V, + phía B7   # BOM 1.0: 4.7uF x5 (C3,C6,C10,C11,C12)
+R_B7  R      47k    1=A+ 2=B7
+R_E7  R      39     1=A+ 2=E7
+Q7    PNP    TIS93  B=B7 C=CTL E=E7
+R_REL R      3.3M   1=CTL 2=0V             # TL_REL (UNVERIFIED, không có trong BOM 1.0): recovery FST 611 ms trên TL_R3; BOM/donor 1M cho 174 ms
+C_REL C_EL   2.2u   1=CTL 2=0V             # Toneloc C13 2.2uF (BOM 1.0)
+C_SLO C_EL   10u    1=CTL 2=SLO            # Toneloc 2.0 C22 10uF; SLO: jumper SLO->0V, FST: hở             # 2x15V, + phía CTL
+# --- Cổng
+J1    EDGE   toneloc IN=IN OUT=OUT_E GND=0V VCC=A+ SLO=SLO

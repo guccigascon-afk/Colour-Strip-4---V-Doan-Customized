@@ -1,0 +1,14 @@
+# V-Strip Colour skin = Colour Strip 70s skin (ColourStrip skin v7 0.4.2, VDL GUI kit 1.5). Param IDs = real APVTS IDs (Source/PluginProcessor.cpp). Coordinates = top-left on bg.png.
+# Panel = Colour Palette mkII face: slot 1..3 (FA38 / Toneloc / Mojo) = drive/trim knob + IN push button + coloured LED; master BYP, output trim. tlslo/tlfit/mojosym/mojomode = host (board switches), bypass = host
+PAGE colourstrip70s bg.png
+KNOB drive1 knob_ptr21.png 17 42 +66
+KNOB drive2 knob_ptr21.png 17 141 +66
+KNOB drive3 knob_ptr21.png 17 240 +66
+KNOB trim knob_ptr21.png 17 340 +66
+STEPBTN in1 btn2.png 92 88 +x26y26
+STEPBTN in2 btn2.png 92 188 +x26y26
+STEPBTN in3 btn2.png 92 287 +x26y26
+SWITCH master btn2.png 92 386 +x26y26 REVERSE
+LAMP in1 led_c1.png 93 40 +x24y24
+LAMP in2 led_c2.png 93 139 +x24y24
+LAMP in3 led_c3.png 93 238 +x24y24

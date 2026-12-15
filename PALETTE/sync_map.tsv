@@ -1,0 +1,8 @@
+kTaperMid	-	pal_proxy[0] baseline colourstrip3: taper pot 20kA mô hình tuyến tính (mid 0.5) [baseline] UNVERIFIED
+kDetents	-	pal_proxy[1] baseline: 21 nấc [baseline]
+kGin	-	pal_proxy[2] baseline: bộ nhận XLR vi sai -> đơn cực 0.5 [baseline] UNVERIFIED
+kGout	-	pal_proxy[3] baseline: đơn cực -> XLR vi sai 2.0 [baseline] UNVERIFIED
+kRail	-	pal_proxy[4] baseline: rail op-amp Palette 13.5 V, oracle kẹp cứng [baseline] UNVERIFIED
+kTrimUnity	-	pal_trim_unity_detent baseline: nấc 10 = unity [baseline]
+kInnerMin	-	tốc độ trong tối thiểu chuỗi strip 352.8 kHz (mốc module 384 kHz) [DSP]
+kFullScaleDbu	-	mốc mức 0 dBFS = +18 dBu (coordinator 2026-12-03)

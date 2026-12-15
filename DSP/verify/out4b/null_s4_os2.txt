@@ -1,0 +1,30 @@
+# null4b s4_os2 | exe strip4b_cli.exe --sub --pred --tol 100 --os 2 | ref strip4b --sub | excerpt 00_dry 2.0-8.0 s x7.0632 | ngưỡng null -40.0 dB + ear BỎ QUA
+## A_chain_n0: FAIL | max|B-A|/max|A| -2.3 dB | os 2x | G 1.0000 1.0000 1.0000 | w 1.0000 1.0000 1.0000 | Zmod 15443 15443 11707 | T 1.0013 | 20.0 us/sample host | fails 0 | fallback 0 | LU flops fa 96 tl 168 mj 42 | weak 0 0 0 | Newton 2.20 it/module/inner | fails fa 0 tl 0 mj 0 | substeps 0
+   Null (B-A re A rms)             -6.8 dB  FAIL (ngưỡng -40)
+   Gain/FR rộng băng (1 oct)      0.143 @      23 Hz  GHI (ABX nếu cần)
+   Đỉnh hẹp                       0.085 @    2573 Hz  BỎ QUA
+   Dip hẹp                        0.050 @   17081 Hz  BỎ QUA
+   Pha (20 Hz-20 kHz)           179.776 @   13331 Hz  GHI (sửa nếu nhánh này cộng Blend)
+   => SỬA
+## B_chain_n10: FAIL | max|B-A|/max|A| -0.2 dB | os 2x | G 1.7692 1.7692 1.7692 | w 0.5045 0.5045 0.4569 | Zmod 20183 20183 18413 | T 1.0013 | 20.0 us/sample host | fails 0 | fallback 0 | LU flops fa 96 tl 168 mj 42 | weak 0 0 0 | Newton 2.24 it/module/inner | fails fa 0 tl 0 mj 0 | substeps 0
+   Null (B-A re A rms)             -6.0 dB  FAIL (ngưỡng -40)
+   Gain/FR rộng băng (1 oct)      0.158 @      23 Hz  GHI (ABX nếu cần)
+   Đỉnh hẹp                       0.060 @    6337 Hz  BỎ QUA
+   Dip hẹp                        0.041 @   11645 Hz  BỎ QUA
+   Pha (20 Hz-20 kHz)           179.779 @   13331 Hz  GHI (sửa nếu nhánh này cộng Blend)
+   => SỬA
+## C_chain_n20_slo_mojo_sym: FAIL | max|B-A|/max|A| 3.6 dB | os 2x | G 7.6667 7.6667 7.6667 | w 0.1236 0.1236 0.1176 | Zmod 22820 22820 22665 | T 1.0013 | 28.3 us/sample host | fails 0 | fallback 0 | LU flops fa 96 tl 168 mj 42 | weak 0 0 0 | Newton 2.77 it/module/inner | fails fa 0 tl 0 mj 0 | substeps 23
+   Null (B-A re A rms)            -13.0 dB  FAIL (ngưỡng -40)
+   Gain/FR rộng băng (1 oct)      0.139 @     442 Hz  GHI (ABX nếu cần)
+   Đỉnh hẹp                       0.268 @     146 Hz  BỎ QUA
+   Dip hẹp                        0.471 @     240 Hz  BỎ QUA
+   Pha (20 Hz-20 kHz)            15.757 @    1178 Hz  GHI (sửa nếu nhánh này cộng Blend)
+   => SỬA
+## D_chain_n10_nofit_mojo: FAIL | max|B-A|/max|A| -6.6 dB | os 2x | G 1.7692 1.7692 1.7692 | w 0.5045 0.5045 0.4569 | Zmod 20183 20183 18413 | T 1.0013 | 21.4 us/sample host | fails 0 | fallback 0 | LU flops fa 96 tl 168 mj 42 | weak 0 0 0 | Newton 2.13 it/module/inner | fails fa 0 tl 0 mj 0 | substeps 0
+   Null (B-A re A rms)            -14.9 dB  FAIL (ngưỡng -40)
+   Gain/FR rộng băng (1 oct)      0.811 @   20000 Hz  SỬA
+   Đỉnh hẹp                       0.095 @   13182 Hz  BỎ QUA
+   Dip hẹp                        0.404 @   20000 Hz  BỎ QUA
+   Pha (20 Hz-20 kHz)           179.256 @   13331 Hz  GHI (sửa nếu nhánh này cộng Blend)
+   => SỬA
+=> FAIL

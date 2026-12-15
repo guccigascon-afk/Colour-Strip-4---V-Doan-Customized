@@ -1,0 +1,27 @@
+# null4b s2_linJ2 | exe strip4b_cli.exe --linj 2 | excerpt 00_dry 2.0-8.0 s x7.0632 | ngưỡng null -40.0 dB + ear BỎ QUA
+## A_chain_n0: PASS | max|B-A|/max|A| -73.2 dB | os 8x | G 1.0000 1.0000 1.0000 | w 1.0000 1.0000 1.0000 | Zmod 15443 15443 11707 | T 1.0013 | 96.0 us/sample host | fails 0 | fallback 0 | LU flops fa 96 tl 168 mj 42 | weak 0 0 0 | Newton 2.38 it/module/inner
+   Null (B-A re A rms)            -84.1 dB  PASS (ngưỡng -40)
+   Gain/FR rộng băng (1 oct)      0.000 @    3608 Hz  BỎ QUA
+   Đỉnh hẹp                       0.001 @   17869 Hz  BỎ QUA
+   Dip hẹp                        0.001 @   19335 Hz  BỎ QUA
+   Pha (20 Hz-20 kHz)             0.003 @   15609 Hz  BỎ QUA
+   => BỎ QUA
+## B_chain_n10: PASS | max|B-A|/max|A| -70.1 dB | os 8x | G 1.7692 1.7692 1.7692 | w 0.5045 0.5045 0.4569 | Zmod 20183 20183 18413 | T 1.0013 | 93.4 us/sample host | fails 0 | fallback 0 | LU flops fa 88 tl 168 mj 42 | weak 0 0 0 | Newton 2.39 it/module/inner
+   Null (B-A re A rms)            -81.9 dB  PASS (ngưỡng -40)
+   Gain/FR rộng băng (1 oct)      0.000 @    3608 Hz  BỎ QUA
+   Đỉnh hẹp                       0.000 @   17869 Hz  BỎ QUA
+   Dip hẹp                        0.001 @   19335 Hz  BỎ QUA
+   Pha (20 Hz-20 kHz)             0.003 @   15609 Hz  BỎ QUA
+   => BỎ QUA
+## C_chain_n20_slo_mojo_sym: FAIL | max|B-A|/max|A| nan dB | os 8x | G 7.6667 7.6667 7.6667 | w 0.1236 0.1236 0.1176 | Zmod 22820 22820 22665 | T 1.0013 | 72.2 us/sample host | fails 78 | fallback 6319811 | LU flops fa 92 tl 168 mj 42 | weak 0 0 0 | Newton 1.12 it/module/inner
+   Null (B-A re A rms)              nan dB  FAIL (ngưỡng -40)
+   FR: không đủ băng có coherence > 0.99 (cần tín hiệu băng rộng)
+   => SỬA
+## D_chain_n10_nofit_mojo: PASS | max|B-A|/max|A| -87.0 dB | os 8x | G 1.7692 1.7692 1.7692 | w 0.5045 0.5045 0.4569 | Zmod 20183 20183 18413 | T 1.0013 | 70.8 us/sample host | fails 0 | fallback 0 | LU flops fa 88 tl 168 mj 42 | weak 0 0 0 | Newton 2.29 it/module/inner
+   Null (B-A re A rms)           -100.1 dB  PASS (ngưỡng -40)
+   Gain/FR rộng băng (1 oct)      0.000 @    6857 Hz  BỎ QUA
+   Đỉnh hẹp                       0.000 @    5352 Hz  BỎ QUA
+   Dip hẹp                        0.000 @    2784 Hz  BỎ QUA
+   Pha (20 Hz-20 kHz)             0.002 @   15261 Hz  BỎ QUA
+   => BỎ QUA
+=> FAIL

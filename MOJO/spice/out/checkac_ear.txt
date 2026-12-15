@@ -1,0 +1,32 @@
+# netlist MOJO_R1.net sha256 97aa8f69 | BAT42 card spice/models_vishayfit.lib | gmk ac (diodes OPEN, no RL) = A, ngspice .ac (diodes in at 0 V, RL) = B
+== SYM_GLUE: ngspice 1 kHz +3.212 dB (RL 23000)
+# gmk 0.4.1 ear | A C:\Users\batroc\Desktop\Colour Strip 4 - V Doan Customized\MOJO\spice\out\gmkac_SYM_GLUE.csv | B C:\Users\batroc\Desktop\Colour Strip 4 - V Doan Customized\MOJO\spice\out\ac_SYM_GLUE.csv
+Gain/FR rộng băng (1 oct)      0.043 @      20 Hz  BỎ QUA
+Đỉnh hẹp                       0.000 @      31 Hz  BỎ QUA
+Dip hẹp                        0.000 @      20 Hz  BỎ QUA
+Pha (20 Hz-20 kHz)             0.199 @      20 Hz  BỎ QUA
+=> BỎ QUA
+
+== ASYM_GLUE: ngspice 1 kHz +3.233 dB (RL 23000)
+# gmk 0.4.1 ear | A C:\Users\batroc\Desktop\Colour Strip 4 - V Doan Customized\MOJO\spice\out\gmkac_ASYM_GLUE.csv | B C:\Users\batroc\Desktop\Colour Strip 4 - V Doan Customized\MOJO\spice\out\ac_ASYM_GLUE.csv
+Gain/FR rộng băng (1 oct)      0.022 @      20 Hz  BỎ QUA
+Đỉnh hẹp                       0.000 @      31 Hz  BỎ QUA
+Dip hẹp                        0.000 @      20 Hz  BỎ QUA
+Pha (20 Hz-20 kHz)             0.199 @      20 Hz  BỎ QUA
+=> BỎ QUA
+
+== SYM_MOJO: ngspice 1 kHz +2.959 dB (RL 23000)
+# gmk 0.4.1 ear | A C:\Users\batroc\Desktop\Colour Strip 4 - V Doan Customized\MOJO\spice\out\gmkac_SYM_MOJO.csv | B C:\Users\batroc\Desktop\Colour Strip 4 - V Doan Customized\MOJO\spice\out\ac_SYM_MOJO.csv
+Gain/FR rộng băng (1 oct)      0.043 @      20 Hz  BỎ QUA
+Đỉnh hẹp                       0.001 @    5625 Hz  BỎ QUA
+Dip hẹp                        0.001 @    2752 Hz  BỎ QUA
+Pha (20 Hz-20 kHz)             0.329 @   20000 Hz  BỎ QUA
+=> BỎ QUA
+
+== ASYM_MOJO: ngspice 1 kHz +2.979 dB (RL 23000)
+# gmk 0.4.1 ear | A C:\Users\batroc\Desktop\Colour Strip 4 - V Doan Customized\MOJO\spice\out\gmkac_ASYM_MOJO.csv | B C:\Users\batroc\Desktop\Colour Strip 4 - V Doan Customized\MOJO\spice\out\ac_ASYM_MOJO.csv
+Gain/FR rộng băng (1 oct)      0.022 @      20 Hz  BỎ QUA
+Đỉnh hẹp                       0.001 @    4731 Hz  BỎ QUA
+Dip hẹp                        0.001 @    3271 Hz  BỎ QUA
+Pha (20 Hz-20 kHz)             0.305 @   20000 Hz  BỎ QUA
+=> BỎ QUA

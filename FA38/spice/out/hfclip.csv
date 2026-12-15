@@ -1,0 +1,8 @@
+# netlist FA38_R1.net sha256 5d585125 | ngspice 47 | models VENDOR (spice/models_vendor.lib; BC557C->BC560C card) | RL 23000 ohm
+bass_in_dbu,bass_gain_db,hf5k_gain_db,hf_sidebands_dBc
+0,-0.137038,-0.160145,-67.5997
+8,-0.135316,-0.159945,-65.8285
+10,-0.333045,-0.89023,-17.5931
+12,-1.12755,-3.54012,-5.9181
+14,-2.44175,-6.54734,-1.11401
+16,-4.1096,-8.93929,1.14723

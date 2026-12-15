@@ -1,0 +1,7 @@
+# netlist FA38_R1.net sha256 5d585125
+# gmk 0.4.1 ear | A C:\Users\batroc\Desktop\Colour Strip 4 - V Doan Customized\FA38\spice\out\checkac_gmk.csv | B C:\Users\batroc\Desktop\Colour Strip 4 - V Doan Customized\FA38\spice\out\checkac_ngspice.csv
+Gain/FR rộng băng (1 oct)      0.000 @      21 Hz  BỎ QUA
+Đỉnh hẹp                       0.000 @      25 Hz  BỎ QUA
+Dip hẹp                        0.000 @      21 Hz  BỎ QUA
+Pha (20 Hz-20 kHz)             0.001 @      25 Hz  BỎ QUA
+=> BỎ QUA

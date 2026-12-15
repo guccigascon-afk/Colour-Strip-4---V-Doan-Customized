@@ -1,0 +1,8 @@
+== TONELOC (TL_R4 1892b2b6; mốc SPICE TL_R3) fixture Rsrc 0.1, A+ 16 V, đo tại DS (chưa TL_IO_GAIN)
+[step tl_fst] tl: 2304000 samples, 58.37 s wall (25.3 us/sample), newton avg 2.85 it, fails 0
+    gain trước bước -17.50 dB | attack: -35.36 -> -37.31 dB, trong 2 dB 489.25 ms, τ63 1.122 ms | release: -37.14 -> -17.51 dB, trong 2 dB 610 ms, τ63 536 ms
+    SPICE TL_R3: attack -35.61 -> -37.33, trong 2 dB 389.24 ms, τ63 1.115 ms | release -37.16 -> -17.54, trong 2 dB 611 ms, τ63 537 ms
+    attack τ63     lệch +0.7 % (PASS ±10 %)
+    release τ63    lệch -0.3 % (PASS ±10 %)
+    release 2 dB   lệch -0.2 % (PASS ±10 %)
+    GR cuối bước: lệch +0.02 dB ; gain dưới threshold lệch +0.03 dB

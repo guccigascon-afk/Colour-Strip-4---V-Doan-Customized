@@ -1,0 +1,49 @@
+Toneloc 1.0 (through-hole) — bảng "Sort Components", trang DIYRE "Toneloc Assembly Guide" (bản 1.0)
+Nguồn: https://www.diyrecordingequipment.com/pages/tone-loc-assembly-guide (đọc 2026-12-03; trang 2.0 manuals.diy.re/toneloc link tới đây "Toneloc 1.0 assembly guide")
+Ghi chú hãng: "all of these [electrolytics] are also non-polarized" (1.0). 2.0: SMD R/ceramic pre-populated; "exact same circuitry"; thêm C22 10uF + jumper FST/SLO; "To match your Toneloc 2.0 to a Toneloc 1.0, use the FST setting."
+
+C1        .1uF    Film
+C13       2.2uF   Electrolytic
+C15,C17   .1uF    Ceramic
+C16       100pF   Ceramic
+C18,C19,C21 100uF Electrolytic
+C2        10nF    Film
+C3,C6,C10,C11,C12 4.7uF Electrolytic
+C4,C7     10uF    Electrolytic        (2.0: C4,C7,C22)
+C5        1nF     Film
+C8,C14,C20 47uF   Electrolytic
+C9        680pF   Ceramic
+Q1        2N5458  JFET (2.0 sorting: "CEN 2N5458" = Central)
+Q2-Q5     2N5088BU (2.0: "CEN 2N5088")
+Q6,Q7     PN2907A-AP (2.0: marking "JC2907A")
+IC1       NE5532 (2.0 sorting)
+R1,R32    8.8k   (giá trị in như trên trang; không phải dãy E24 — UNVERIFIED, có thể là 6.8k)
+R2,R11    680
+R3,R22    4.7k
+R4,R12    33k
+R5        330k
+R6        120k
+R8        22k
+R10       220k
+R13       2.7meg
+R14,R29   100k
+R15,R18   10k
+R16       470k
+R17       180k
+R19       3.3k
+R21,R23   39
+R24,R26,R38 47k
+R25       2.2k
+R28       9.1k
+R30       1k
+R31       1.2k
+R35,R36   100
+R37       330
+R39       2.2M
+R40       4.7M
+R7,R9,R20,R27,R33,R34 1meg
+(R38 47k / R39 2.2M / R40 4.7M = hue LED R,G,B theo Colour Designer's Toolkit: "Toneloc 47k, 2.2M, 4.7M")
+
+Troubleshooting DIYRE (manuals.diy.re/docs/troubleshooting/product/toneloc-troubleshooting, sửa 2026-08-27):
+"extreme compressor without adjustable makeup gain"; level drops 10–30 dB when compression kicks in (normal);
+test ≈ −40 dBFS hoặc thấp hơn → "roughly unity gain".

@@ -1,0 +1,27 @@
+# null4b s2_linJ | exe strip4b_cli.exe --linj | excerpt 00_dry 2.0-8.0 s x7.0632 | ngưỡng null -40.0 dB + ear BỎ QUA
+## A_chain_n0: FAIL | max|B-A|/max|A| -6.0 dB | os 8x | G 1.0000 1.0000 1.0000 | w 1.0000 1.0000 1.0000 | Zmod 15443 15443 11707 | T 1.0013 | 53.4 us/sample host | fails 0 | fallback 0 | LU flops fa 92 tl 168 mj 42 | weak 0 0 0 | Newton 2.39 it/module/inner
+   Null (B-A re A rms)            -15.4 dB  FAIL (ngưỡng -40)
+   FR: không đủ băng có coherence > 0.99 (cần tín hiệu băng rộng)
+   => SỬA
+## B_chain_n10: FAIL | max|B-A|/max|A| -7.3 dB | os 8x | G 1.7692 1.7692 1.7692 | w 0.5045 0.5045 0.4569 | Zmod 20183 20183 18413 | T 1.0013 | 53.4 us/sample host | fails 0 | fallback 0 | LU flops fa 96 tl 168 mj 42 | weak 0 0 0 | Newton 2.39 it/module/inner
+   Null (B-A re A rms)            -16.4 dB  FAIL (ngưỡng -40)
+   Gain/FR rộng băng (1 oct)      0.369 @     737 Hz  GHI (ABX nếu cần)
+   Đỉnh hẹp                       0.076 @    4521 Hz  BỎ QUA
+   Dip hẹp                        0.135 @    3459 Hz  BỎ QUA
+   Pha (20 Hz-20 kHz)             0.799 @     501 Hz  BỎ QUA
+   => SỬA
+## C_chain_n20_slo_mojo_sym: FAIL | max|B-A|/max|A| -1.8 dB | os 8x | G 7.6667 7.6667 7.6667 | w 0.1236 0.1236 0.1176 | Zmod 22820 22820 22665 | T 1.0013 | 56.3 us/sample host | fails 6 | fallback 0 | LU flops fa 92 tl 168 mj 42 | weak 0 0 0 | Newton 2.41 it/module/inner
+   Null (B-A re A rms)            -22.7 dB  FAIL (ngưỡng -40)
+   Gain/FR rộng băng (1 oct)      0.055 @    1130 Hz  BỎ QUA
+   Đỉnh hẹp                       0.396 @    1677 Hz  GHI (ABX nếu cần)
+   Dip hẹp                        0.420 @    3410 Hz  BỎ QUA
+   Pha (20 Hz-20 kHz)             2.340 @    4419 Hz  BỎ QUA
+   => SỬA
+## D_chain_n10_nofit_mojo: FAIL | max|B-A|/max|A| -6.2 dB | os 8x | G 1.7692 1.7692 1.7692 | w 0.5045 0.5045 0.4569 | Zmod 20183 20183 18413 | T 1.0013 | 70.7 us/sample host | fails 0 | fallback 0 | LU flops fa 96 tl 168 mj 42 | weak 0 0 0 | Newton 2.29 it/module/inner
+   Null (B-A re A rms)            -16.9 dB  FAIL (ngưỡng -40)
+   Gain/FR rộng băng (1 oct)      0.358 @     744 Hz  GHI (ABX nếu cần)
+   Đỉnh hẹp                       0.075 @     268 Hz  BỎ QUA
+   Dip hẹp                        0.164 @    3459 Hz  BỎ QUA
+   Pha (20 Hz-20 kHz)             0.747 @     501 Hz  BỎ QUA
+   => SỬA
+=> FAIL

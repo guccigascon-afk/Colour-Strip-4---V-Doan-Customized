@@ -1,0 +1,11 @@
+kRsrc	-	fixture: trở ra của op-amp drive Palette (NE5532), 0.1 ohm [S] UNVERIFIED
+kRload	-	fixture: tải tại FA38 OUT = Palette VR x.2 pot chia áp: R_trên + (R_dưới + 3k) || 47k = 15.4k (drive 0) .. 22.8k (drive max); SPICE dùng 23k. Lệch gain 15.4k vs 23k = 0.057 dB (tính tay) < 0.1 dB. Nguồn: schematics/Colour_Palette_mkII_Rev_E_1.0.pdf (đọc ảnh 8x, Mojo HW 2026-12-03) [schematic, đọc ảnh] VERIFIED topology bằng mắt, không bằng công cụ
+kVcc	-	fixture: rail +16 V (Colour spec, Designer's Toolkit) [hãng]
+kRshunt	-	fixture SPICE: rò 1e12 ohm mỗi node, để node C34 giữa C3/C4 có DC [S] giả định
+kQ550_*	-	card BC550C (T1, T4): Cordell 04/2011 = spice/models, chép nguyên vào DSP/src/fa38.h [card công bố] = SPICE mốc
+kQ560_*	-	card BC560C dùng cho BC557C (T2, T3) = SPICE mốc spice/out (card hãng BC857C lệch < 1 dB, DECISIONS) [card công bố] proxy
+kQ3019_*	-	card 2N3019 (T5) Central rev A [hãng]
+kQ2905_*	-	card 2N2905A (T6) Central rev A [hãng]
+kD4148_*	-	card 1N4148C (D1, D2) Cordell, VJ mặc định SPICE 1 V [card công bố]
+kLearnAmp	-	DSP 4b: biên độ tín hiệu học thứ tự trụ LU thưa (p4b), 14 V = quanh rail kẹp Palette; thuật toán, không phải linh kiện [giả định]
+kLearnSec	-	DSP 4b: độ dài tín hiệu học thứ tự trụ (s); thuật toán [giả định]

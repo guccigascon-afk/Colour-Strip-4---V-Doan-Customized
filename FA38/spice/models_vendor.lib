@@ -1,0 +1,13 @@
+* FA38 SPICE models | VENDOR / published cards, unmodified files in this folder
+* 2N3019  : Central Semiconductor 2N3019.LIB rev A 8/11/10  https://central.aeminc.com/docs/ENGINEERING/CSM/2N3019.LIB
+* 2N2905A : Central Semiconductor 2N2905A.LIB rev A 8/19/10 https://central.aeminc.com/docs/ENGINEERING/CSM/2N2905A.LIB
+* BC550C, BC560C, 1N4148C : Cordell-Models.txt 04/20/2011  http://www.cordellaudio.com/book/Cordell-Models.txt
+* BC557C has no published card found -> deck maps BC557C to BC560C (same PNP die family, BC560 = low-noise BC557 grade). ASSUMPTION.
+* 1N4148 -> Cordell 1N4148C.
+* Central models: not for redistribution (local use only).
+.include models/2N3019.LIB
+.include models/2N2905A.LIB
+.include models/Cordell-Models.txt
+* BC857C  : Nexperia vendor card (extraction 24/2021) https://assets.nexperia.com/documents/spice-model/BC857C.txt
+*           BC857C = SOT23 BC557C (same hFE C group). Used with --pnp BC857C (audit 2026-12-03).
+.include models/Nexperia_BC857C.txt

@@ -1,0 +1,16 @@
+* FIT Block 1 (Vp 4.1 V, IDSS 6 mA typ giữ nguyên; trong dải datasheet Vgs(off) -1...-7 V) theo recovery spec M62V 700 ms. UNVERIFIED. Model set for netlist/M62V_R1.net (Toneloc block 1). Files gốc không sửa trong spice/models/.
+* 2N5088 : Central Semiconductor file (spice/models/2N5088.LIB, rev A 2010)            VERIFIED nguồn
+* TIS93  : không có card công bố -> PN2907A Central (spice/models/PN2907A.LIB);        Toneloc dùng PN2907A thật
+* 2N5458 : KHÔNG có model hãng (Central chỉ 2N5457; onsemi Obsolete, không SPICE).
+*          PROXY UNVERIFIED: mọi tham số lấy từ card Central 2N5457 (spice/models/2N5457_CSM.LIB),
+*          trừ VTO và BETA đặt theo datasheet onsemi 2N5457/D Rev.6 cột Typ của 2N5458:
+*          IDSS = 6.0 mA (VDS 15 V, VGS 0) và VGS = -3.5 V tại ID = 200 uA (VDS 15 V).
+*          Square-law: 200u = 6m*(1-3.5/Vp)^2 -> Vp = 4.282 V; BETA = IDSS/Vp^2 = 3.272e-4.
+*          Datasheet range: VGS(off) -1.0...-7.0 V, IDSS 2...9 mA -> khối soul, mục Fit.
+.include models/2N5088.LIB
+.include models/PN2907A.LIB
+.model TIS93 PNP(IS=15.294E-15 BF=297.85 VAF=100 IKF=1.6607 ISE=29.577E-15 NE=1.5507 BR=476 VAR=100 IKR=2.2270
++ ISC=7.6418E-9 NC=2.1591 NK=.97918 RB=2.4875 RC=.69253 CJE=33.186E-12 VJE=.8716 MJE=.40799 CJC=15.649E-12
++ VJC=.56868 MJC=.3619 TF=456.18E-12 XTF=22.393 VTF=28.493 ITF=.62109 TR=10.000E-9)
+.model 2N5458 NJF(VTO=-4.1 BETA=3.569E-4 LAMBDA=883.30E-6 IS=783.14E-18 ISR=7.8314E-15 NR=2.6845 ALPHA=778.30E-9
++ VK=.1 RD=60.461 RS=60.461 CGD=782.34E-12 CGS=5.3953E-12 M=1.5000 PB=.3905 KF=1.0000E-18)

@@ -1,0 +1,30 @@
+# null4b s1_sparseLU | exe strip4b_cli.exe  | excerpt 00_dry 2.0-8.0 s x7.0632 | ngưỡng null -40.0 dB + ear BỎ QUA
+## A_chain_n0: PASS | max|B-A|/max|A| -178.4 dB | os 8x | G 1.0000 1.0000 1.0000 | w 1.0000 1.0000 1.0000 | Zmod 15443 15443 11707 | T 1.0013 | 75.7 us/sample host | fails 0 | fallback 0 | LU flops fa 96 tl 168 mj 42 | weak 0 0 0
+   Null (B-A re A rms)           -159.6 dB  PASS (ngưỡng -40)
+   Gain/FR rộng băng (1 oct)      0.000 @     497 Hz  BỎ QUA
+   Đỉnh hẹp                       0.000 @    1856 Hz  BỎ QUA
+   Dip hẹp                        0.000 @    1068 Hz  BỎ QUA
+   Pha (20 Hz-20 kHz)             0.000 @    1481 Hz  BỎ QUA
+   => BỎ QUA
+## B_chain_n10: PASS | max|B-A|/max|A| -187.9 dB | os 8x | G 1.7692 1.7692 1.7692 | w 0.5045 0.5045 0.4569 | Zmod 20183 20183 18413 | T 1.0013 | 76.3 us/sample host | fails 0 | fallback 0 | LU flops fa 88 tl 168 mj 42 | weak 0 0 0
+   Null (B-A re A rms)           -161.9 dB  PASS (ngưỡng -40)
+   Gain/FR rộng băng (1 oct)      0.000 @      23 Hz  BỎ QUA
+   Đỉnh hẹp                       0.000 @    6337 Hz  BỎ QUA
+   Dip hẹp                        0.000 @    1010 Hz  BỎ QUA
+   Pha (20 Hz-20 kHz)             0.000 @    3904 Hz  BỎ QUA
+   => BỎ QUA
+## C_chain_n20_slo_mojo_sym: PASS | max|B-A|/max|A| -122.2 dB | os 8x | G 7.6667 7.6667 7.6667 | w 0.1236 0.1236 0.1176 | Zmod 22820 22820 22665 | T 1.0013 | 82.2 us/sample host | fails 11 | fallback 0 | LU flops fa 92 tl 168 mj 42 | weak 0 0 0
+   Null (B-A re A rms)           -146.1 dB  PASS (ngưỡng -40)
+   Gain/FR rộng băng (1 oct)      0.000 @    2405 Hz  BỎ QUA
+   Đỉnh hẹp                       0.000 @    2273 Hz  BỎ QUA
+   Dip hẹp                        0.000 @    6127 Hz  BỎ QUA
+   Pha (20 Hz-20 kHz)             0.000 @    3732 Hz  BỎ QUA
+   => BỎ QUA
+## D_chain_n10_nofit_mojo: PASS | max|B-A|/max|A| -188.7 dB | os 8x | G 1.7692 1.7692 1.7692 | w 0.5045 0.5045 0.4569 | Zmod 20183 20183 18413 | T 1.0013 | 75.2 us/sample host | fails 0 | fallback 0 | LU flops fa 88 tl 168 mj 42 | weak 0 0 0
+   Null (B-A re A rms)           -162.6 dB  PASS (ngưỡng -40)
+   Gain/FR rộng băng (1 oct)      0.000 @      23 Hz  BỎ QUA
+   Đỉnh hẹp                       0.000 @   19335 Hz  BỎ QUA
+   Dip hẹp                        0.000 @    6337 Hz  BỎ QUA
+   Pha (20 Hz-20 kHz)             0.000 @   19335 Hz  BỎ QUA
+   => BỎ QUA
+=> PASS

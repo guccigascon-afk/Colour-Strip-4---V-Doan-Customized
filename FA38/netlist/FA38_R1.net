@@ -1,0 +1,52 @@
+# FA38 Colour Rev1.0 (DIYRE, schematic 6.22.2023, "Drawn by KP and PG") | golden = đích, không mod
+# Nguồn: schematics/FA38_1.0_Schematic.pdf (topology), schematics/fa38-sorting-1.1.pdf (đối chiếu trị số, một lần).
+# Kiểm 2026-12-03: D1/D2 nối tiếp (điểm giữa KHÔNG nối OUT_AMP, không có chấm nối); R8 nối FB (chấm), cắt ngang dây T3C không nối.
+# Pin BJT: B C E. Pin diode: A K. Cổng Colour: IN, OUT, 0V, V+ (+16 V), V- (-16 V, chỉ C11 dùng).
+# Mức: board chạy single-rail V+; DC ra ở OUT_AMP ~ +8 V, chặn bởi C10.
+.section MAIN 1
+# --- Input: CFP (Sziklai) emitter follower T1/T2
+C1  C_TANT 6.8u   1=IN 2=B1            # tantalum, + phía B1
+R5  R      680k   1=V+ 2=B1
+R1  R      1M     1=B1 2=0V
+T1  NPN    BC550C B=B1 C=N1 E=E1
+R6  R      15k    1=V+ 2=N1
+C2  C      4700p  1=V+ 2=N1
+T2  PNP    BC557C B=N1 C=E1 E=V+
+R2  R      2.2k   1=E1 2=0V
+# --- Coupling back-to-back
+C3  C_EL   22u    1=E1 2=C34           # + phía E1
+C4  C_EL   22u    1=C34 2=B3           # + phía B3
+# --- Output amp: T3 PNP input (feedback ở emitter), T4 VAS, T5/T6 quasi-compl. CFP output
+R7  R      100k   1=V+ 2=B3
+R3  R      82k    1=B3 2=0V
+T3  PNP    BC557C B=B3 C=N3 E=FB
+R4  R      6.8k   1=N3 2=0V
+R9  R      4.7k   1=FB 2=AMP
+C7  C      220p   1=FB 2=AMP
+R8  R      4.7k   1=FB 2=FBC
+C5  C_EL   220u   1=FBC 2=0V           # + phía FBC
+T4  NPN    BC550C B=N3 C=VAS E=0V
+C8  C      47p    1=N3 2=VAS
+R11 R      6.8k   1=V+ 2=BS
+C6  C_EL   22u    1=BS 2=AMP           # bootstrap
+R10 R      15k    1=BS 2=B5
+D2  D      1N4148 A=B5 K=DM
+D1  D      1N4148 A=DM K=D1K
+R12 R      33R    1=D1K 2=VAS
+T5  NPN    2N3019 B=B5 C=V+ E=E5
+R16 R      33R    1=E5 2=AMP
+T6  PNP    2N2905A B=VAS C=0V E=E6
+R15 R      33R    1=E6 2=AMP
+# --- Output pad: -6 dB
+R13 R      620R   1=AMP 2=C10P
+C10 C_EL   100u   1=C10P 2=OUT         # + phía C10P
+R14 R      620R   1=OUT 2=0V
+# --- Rail decoupling (Colour footprint)
+C9  C_EL   100u   1=V+ 2=0V
+C11 C_EL   100u   1=0V 2=V-
+# --- LED hue (schematic ref "R" 82k, "B" 270k; chỉ LED, ngoài đường tín hiệu)
+LEDR R     82k    1=CON_R 2=V+
+LEDB R     270k   1=CON_B 2=V+
+CON1 HEADER 8pin  2=CON_R 3=- 4=CON_B
+# --- Giao tiếp Colour (khối IN/GND/OUT/VCC/VEE trên schematic; pin header vật lý không ghi số)
+J1  EDGE   colour IN=IN OUT=OUT GND=0V VCC=V+ VEE=V-

@@ -1,0 +1,39 @@
+# Mojo Maestro Colour Rev 2.2 (DIYRE, schematic 3/8/23 "Drawn by JR", CC BY-SA 4.0) | golden = đích, không mod
+# Nguồn: schematics/Mojo_Maestro_2.2_Schematic.pdf (topology, vector), schematics/mojo-sorting-2.1.pdf (đối chiếu trị số, một lần).
+# Kiểm 2026-12-03 từ toạ độ vector của PDF (không chỉ nhìn ảnh):
+#   SW1.2: chung (pin 5) = anode D2; pin 4 = node CLIP; pin 6 nối ngược về chính pin 5 -> vị trí pin 6 = D2 hở (ASYM).
+#   SW2.1: chung (pin 2) = 0V; pin 1 = đầu dưới R4 150R (MOJO); pin 3 = đầu dưới R3 1.6k (GLUE).
+#   SW2.2: chung (pin 5) = 0V; pin 4 = chân dưới C1 (MOJO: C1 xuống đất); pin 6 = 0V (GLUE: C1 hở). SW2.1/SW2.2 cùng một DPDT.
+#   SW1.1: không dùng, mọi chân nối 0V (không ghi vào netlist).
+#   D1: anode = DJ, cathode = CLIP (dẫn khi CLIP âm). D2: anode = D2A, cathode = DJ (dẫn khi CLIP dương).
+# Quy ước SWITCH (gmk ac): SW1 HI = SYM, LO = ASYM; SW2 HI = MOJO, LO = GLUE. Vị trí vẽ trên schematic = SYM + MOJO.
+# Pin diode: A K. IC1 NE5532 pin chuẩn dual: 1 outA, 2 -A, 3 +A, 4 V-, 5 +B, 6 -B, 7 outB, 8 V+.
+# Cổng Colour: IN, OUT, 0V, V+ (+16 V), V- (-16 V) (Colour Designer's Toolkit). Không có tụ vào: IN DC-coupled, R1 10k xuống đất.
+.section MAIN 1
+# --- Buffer vào (IC1.1 follower)
+R1  R      10k    1=IN 2=0V
+IC1 NE5532 dual   1=BUF 2=BUF 3=IN 4=V- 5=CLIP 6=FB2 7=AMP 8=V+
+# --- Clipper thụ động: R2 nối tiếp, BAT42 đối song, R3 (GLUE) / R4 (MOJO) xuống đất qua SW2A, C1 (MOJO) qua SW2B
+R2  R      1k     1=BUF 2=CLIP
+D1  D      BAT42  A=DJ K=CLIP
+D2  D      BAT42  A=D2A K=DJ
+SW1B SWITCH DPDT  C=D2A HI=CLIP LO=D2A        # SYM/ASYM
+R3  R      1.6k   1=DJ 2=SWG
+R4  R      150R   1=DJ 2=SWM
+SW2A SWITCH DPDT  C=0V HI=SWM LO=SWG          # GLUE/MOJO: chọn trở xuống đất
+C1  C_FILM 0.039u 1=CLIP 2=C1B                # 2A393J
+SW2B SWITCH DPDT  C=0V HI=C1B LO=0V           # MOJO: C1 xuống đất (LPF 1/(2pi R2 C1) = 4.08 kHz)
+# --- Tầng ra (IC1.2 non-inverting, gain 1 + R6/R5)
+R5  R      22k    1=FB2 2=0V
+R6  R      10k    1=FB2 2=AMP
+C2  C_EL   100u   1=AMP 2=OUT                 # + phía AMP
+R7  R      10k    1=OUT 2=0V
+# --- Decoupling (Colour footprint)
+CB2 C      0.1u   1=V+ 2=0V
+CB1 C      0.1u   1=0V 2=V-
+# --- LED hue (schematic "R" 47k, "B" 330k; chỉ LED, ngoài đường tín hiệu)
+LEDR R     47k    1=CON_R 2=V+
+LEDB R     330k   1=CON_B 2=V+
+CON1 HEADER 8pin  2=CON_R 3=- 4=CON_B
+# --- Giao tiếp Colour
+J1  EDGE   colour IN=IN OUT=OUT GND=0V VCC=V+ VEE=V-
