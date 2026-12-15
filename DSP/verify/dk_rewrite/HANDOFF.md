@@ -3,7 +3,8 @@
 Ngày: 2026-12-15 (NZ). Người nhận: agent kiểm toán độc lập. **Mọi số dưới đây tôi vừa chạy lại từ file nguồn hiện tại bằng `r/verify_all.sh` và `r/d.py` ngay trước khi viết**; nhưng đó vẫn là *tuyên bố của tác giả* — hãy chạy lại, đừng tin chữ.
 
 ## 0. Việc phải làm trước tiên (không bỏ bước)
-1. Giải gói `gmk_dk_handoff.tar.gz` vào thư mục mới. **Không sửa repo của người dùng, không commit/push** trừ khi người dùng yêu cầu.
+0. Đọc `AUDIT_START.md` ở gốc repo (branch `dk-rewrite-2026-12-15`). Môi trường dựng bằng `DSP/verify/dk_rewrite/setup.sh` (tự trỏ đường dẫn vào repo; đã thử trên thư mục sạch: ra đúng số trong mục 2).
+1. (Hoặc) giải gói `gmk_dk_handoff.tar.gz` vào thư mục mới. **Không sửa repo của người dùng, không commit/push** trừ khi người dùng yêu cầu.
 2. `md5sum` 3 file nguồn phải khớp mục 7.
 3. Dựng lại từ đầu: `r/verify_all.sh` (cần `/tmp/v2/tree` = zip `vstrip_vcolour4.0.1_daw_ready_1.zip` giải trên branch vcolour4.0.1, và `/tmp/a/br/DSP/verify/out4b/in.f64` = nhạc 6 s; đường dẫn cứng trong script — sửa nếu khác).
 4. Tấn công (mục 5), rồi mới kết luận. Không dùng nhãn PASS nào chưa tự chạy.
