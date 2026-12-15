@@ -1,5 +1,6 @@
-# dsp sha256 ../DSP/gen/mojo_net.h=8b97deb4 ../DSP/p4b/mna.h=6f08737e ../DSP/p4b/mojo.h=cd5632be ../DSP/p4b/strip.h=6001c7c9 spice/models_vishayfit.lib=cc388c2c
-# DSP 4b Audit 2026-12-15
+# dsp sha256 ../DSP/gen/mojo_net.h=8b97deb4 ../DSP/p4b/mna.h=ee3ce8c0 ../DSP/p4b/mojo.h=f243d895 ../DSP/p4b/strip.h=6001c7c9 spice/models_vishayfit.lib=cc388c2c
+# DSP 4b Audit 2026-12-15 (C2-full, 0 warnings -Wall -Wextra -Werror -Wsign-conversion -Wfloat-equal)
+Null vs Oracle @ OS 8x: FA38 -102.97 dB | Toneloc FST -61.67 dB, SLO -64.34 dB | Mojo ASYM GLUE -86.45 dB, SYM GLUE -85.78 dB, ASYM MOJO -87.07 dB, SYM MOJO -82.65 dB | Full 3-slot ASYM GLUE -63.94 dB, SYM MOJO -64.47 dB
 NaN torture test (1 NaN @ sample 1000 / 24000): NaN total = 0/24000, fails = 0, fallback = 0
 Smoothing: 5 ms one-pole on G/w/T/eng/master (zero-overhead settled fast-path)
-pluginval --strictness-level 10 --validate-in-process (V-Strip Colour.vst3): SUCCESS
+Linux VST3 + Standalone Release build: 0 compiler warnings

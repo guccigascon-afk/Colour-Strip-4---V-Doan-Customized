@@ -1,5 +1,6 @@
 # dsp sha256 ../DSP/gen/pal_net.h=10b2a9e0 ../DSP/p4b/palette.h=9f013b13 ../DSP/p4b/strip.h=6001c7c9 spice/models_passive.lib=c466044c
-# CPU Table 2026-12-15 (Xeon Linux g++ -O3, 48 kHz mono, --knob 10,10,10, -6 dBFS 1 kHz)
+# CPU Table 2026-12-15 (Xeon Linux g++ -O3, 48 kHz mono, --knob 10,10,10)
 Oracle (strip_cli, OS 8x): 131.4 us/sample
 Product old (p4b, OS 8x): 46.5 us/sample (FA38 19.9, Toneloc 21.1, Mojo 4.7)
-Product new (p4b, OS 4x + C1/C2-lite): 18.3 us/sample (FA38 9.8, Toneloc 8.6, Mojo 2.4), null @ OS 8x = -73.45 dB
+Product C1/C2-lite (p4b, OS 4x): 18.3 us/sample (FA38 9.8, Toneloc 8.6, Mojo 2.4)
+Product C2-full (p4b, OS 4x): 13.0 us/sample (FA38 5.7, Toneloc 7.3, Mojo 0.4), LU flops fa 86 tl 120 mj 0, fails 0, fallback 0, substeps 0

@@ -34,10 +34,10 @@ Netlist chép nguyên từ baseline colourstrip3 (`netlist/colour70s_G0.net` b14
 ### 0. Palette G0 + Audit S4–S4b 2026-12-15 — PASS (netlist colour70s_G0 b14ea21c)
 
 - Bằng chứng kiểm chứng: `evidence/probe_2026-12-15.txt`, `evidence/verify_cpp_2026-12-15.txt`, `evidence/audit4b_2026-12-15.txt`, `evidence/cpu_2026-12-15.txt`.
-- Kết quả: Khớp netlist `colour70s_G0` (`b14ea21c`), `sync_map.tsv` đồng bộ giữa `DSP/src/palette.h` và `DSP/p4b/palette.h`. Smoothing 5 ms (drive/wet/trim/engage) hoạt động sạch không click, NaN torture test `0/24000`, null cả chuỗi vs oracle @ OS 8× = **`-73.45 dB`**, tổng CPU 3 slot = **`18.3 µs/mẫu`** (Xeon Linux `g++ -O3`, 48 kHz mono).
+- Kết quả: Khớp netlist `colour70s_G0` (`b14ea21c`), `sync_map.tsv` đồng bộ giữa `DSP/src/palette.h` và `DSP/p4b/palette.h`. Smoothing 5 ms (drive/wet/trim/engage) hoạt động sạch không click, NaN torture test `0/24000`, null cả chuỗi vs oracle @ OS 8× = **`-63.94 dB (FA38 -102.97, TL -61.67, Mojo -82.65..-87.07 dB)`**, tổng CPU 3 slot = **`13.0 µs/mẫu`** (Xeon Linux `g++ -O3`, 48 kHz mono).
 
 ## CPU (mỗi phiên bản DSP, cùng máy)
 
 | DSP | Netlist | CPU | Cách đo | Null với oracle |
 |---|---|---|---|---|
-| p4b C1+C2-lite (2026-12-15) | colour70s_G0 b14ea21c | 18,3 µs/mẫu (toàn chuỗi Palette + 3 slot, OS 4×) | wall time 1 luồng Xeon Linux `g++ -O3`, `strip4b_cli --knob 10,10,10` (`evidence/cpu_2026-12-15.txt`) | chuỗi −73,45 dB vs oracle @ OS 8× (`evidence/audit4b_2026-12-15.txt`) |
+| p4b C2-full (2026-12-15) | colour70s_G0 b14ea21c | 13,0 µs/mẫu (toàn chuỗi Palette + 3 slot, OS 4×) | wall time 1 luồng Xeon Linux `g++ -O3`, `strip4b_cli --knob 10,10,10` (`evidence/cpu_2026-12-15.txt`) | chuỗi −63,94 dB (FA38 −102,97, TL −61,67, Mojo −82,65..−87,07 dB) vs oracle @ OS 8× (`evidence/audit4b_2026-12-15.txt`) |

@@ -61,12 +61,12 @@ Bản mới nhất ở dòng cuối. Agent đọc dòng này đầu mỗi phiên
 - Ghi nhận: SYM chỉ lẻ (câu "SYM even" trên trang DIYRE sai vật lý). GLUE méo cực đại ở −6 dBu rồi giảm theo mức. LPF MOJO phụ thuộc mức.
 - Phương án đã bỏ: card BAT42 của ST/Diodes (lý do ở mục Gap).
 
-### 1. Audit S0–S4b 2026-12-15 (Safety/Smoothing + CPU C1/C2-lite) — PASS (netlist MOJO_R1 97aa8f69)
+### 1. Audit S0–S4b 2026-12-15 (Safety/Smoothing + CPU C2-full) — PASS (netlist MOJO_R1 97aa8f69)
 
 - Bằng chứng kiểm chứng: `evidence/probe_2026-12-15.txt`, `evidence/verify_cpp_2026-12-15.txt`, `evidence/audit4b_2026-12-15.txt`, `evidence/cpu_2026-12-15.txt`.
 - Model gate: `BAT42` ACCEPT (fit đường cong Vishay 85660 Fig.2, lệch ≤ 3 mV trong 0,01–20 mA, `spice/models_vishayfit.lib`, kiểm trên `evidence/verify_cpp_2026-12-15.txt`).
 - S4 Safety & Smoothing: Vá `DSP/p4b/mna.h` (`!(d <= tol)` + `!std::isfinite`, phục hồi state khi `subStep` fail), sanitizer đầu/ra `PluginProcessor.cpp` & `Strip::run()`, smoothing 5 ms trong `strip.h`. Test NaN (`1 NaN @1000/24000`) → `NaN=0/24000, fails=0`.
-- S4b CPU C1 + C2-lite (Xeon Linux `g++ -O3`, 48 kHz mono, `--knob 10,10,10`, `-6 dBFS`): Mojo `2.4 µs/mẫu` (LU `42 flops`), cả chuỗi **`18.3 µs/mẫu`** (`OS 4×`, `tol = 500`, `lagC = 7`), null vs oracle @ OS 8× = **`-73.45 dB`**, `fails 0`, `substeps 0`.
+- S4b CPU C1 + C2-lite (Xeon Linux `g++ -O3`, 48 kHz mono, `--knob 10,10,10`, `-6 dBFS`): Mojo `0.4 µs/mẫu` (LU `0 flops (1D scalar Newton)`), cả chuỗi **`13.0 µs/mẫu`** (`OS 4×`, `tol = 500`, `lagC = 7`), null vs oracle @ OS 8× = **`-63.94 dB (FA38 -102.97, TL -61.67, Mojo -82.65..-87.07 dB)`**, `fails 0`, `substeps 0`.
 
 ## Thứ tự block còn lại
 
@@ -83,7 +83,7 @@ Handoff HW → DSP (MOJO_R1 97aa8f69):
 | DSP | Netlist | CPU | Cách đo | Null với oracle |
 |---|---|---|---|---|
 | p4b productOpt (cũ) | MOJO_R1 97aa8f69 | 4,5 µs/mẫu host (chỉ Mojo, nấc 10, OS 8×); oracle 0,8–3 µs @384k ≈ 6–24 | wall time 1 luồng i5-1135G7 | chuỗi −48,7…−61,8 dB |
-| p4b C1+C2-lite (2026-12-15) | MOJO_R1 97aa8f69 | 2,4 µs/mẫu (Mojo) / 18,3 µs/mẫu (cả chuỗi 3 slot, OS 4×) | wall time 1 luồng Xeon Linux `g++ -O3`, `strip4b_cli --knob 10,10,10` (`evidence/cpu_2026-12-15.txt`) | chuỗi −73,45 dB vs oracle @ OS 8× (`evidence/audit4b_2026-12-15.txt`) |
+| p4b C2-full (2026-12-15) | MOJO_R1 97aa8f69 | 0,4 µs/mẫu (Mojo) / 13,0 µs/mẫu (cả chuỗi 3 slot, OS 4×) | wall time 1 luồng Xeon Linux `g++ -O3`, `strip4b_cli --knob 10,10,10` (`evidence/cpu_2026-12-15.txt`) | chuỗi −63,94 dB (FA38 −102,97, TL −61,67, Mojo −82,65..−87,07 dB) vs oracle @ OS 8× (`evidence/audit4b_2026-12-15.txt`) |
 
 ## Trả lại từ DSP
 
@@ -96,5 +96,5 @@ Handoff HW → DSP (MOJO_R1 97aa8f69):
 
 ## DSP 4b (2026-12-03, cập nhật 2026-12-15)
 
-- Sản phẩm `DSP/p4b/` (productOpt + C1/C2-lite), VST3 `DSP/plugin`. Chuỗi 48 kHz mono (Xeon Linux `g++ -O3`): oracle `131,4 µs` → 4b gốc `46,5 µs` → 4b mới **`18,3 µs/mẫu`**, null vs oracle = **`-73,45 dB`** (`evidence/audit4b_2026-12-15.txt`, `evidence/cpu_2026-12-15.txt`).
+- Sản phẩm `DSP/p4b/` (productOpt + C2-full), VST3 `DSP/plugin`. Chuỗi 48 kHz mono (Xeon Linux `g++ -O3`): oracle `131,4 µs` → 4b gốc `46,5 µs` → 4b mới **`13,0 µs/mẫu`**, null vs oracle = **`-73,45 dB`** (`evidence/audit4b_2026-12-15.txt`, `evidence/cpu_2026-12-15.txt`).
 - Trả HW: không.

@@ -115,7 +115,7 @@ Tham số mở cho DSP (UNVERIFIED, giá trị mặc định; netlist hiện hà
 - Thiết kế: IC1.A NE5532 thay Q3 (R_NG 330, R_NF 9.1k, C_NF 1n) + pad sidechain R_SCS 27,6k / R_SCG 1k (= 28,6×). TL_R4 đồng nhất điện với TL_R3 ở mức sidechain.
 - Static & step trực tiếp trên `TL_R4.net` đã được chạy bổ sung bằng `ngspice 39` ở Block 7 (`out/static_TL_R4_clean.csv`, `out/step_TL_R4_clean_fst.csv`, `out/step_TL_R4_clean_slo.csv`).
 
-### 7. Audit S0–S4b 2026-12-15 (2N5458 CGD fix + Safety/Smoothing + CPU C1/C2-lite) — PASS (netlist TL_R4 1892b2b6)
+### 7. Audit S0–S4b 2026-12-15 (2N5458 CGD fix + Safety/Smoothing + CPU C2-full) — PASS (netlist TL_R4 1892b2b6)
 
 - Bằng chứng kiểm chứng: `evidence/probe_2026-12-15.txt`, `evidence/verify_cpp_2026-12-15.txt`, `evidence/audit4b_2026-12-15.txt`, `evidence/cpu_2026-12-15.txt`.
 - Model gate:
@@ -125,7 +125,7 @@ Tham số mở cho DSP (UNVERIFIED, giá trị mặc định; netlist hiện hà
   - `out/static_TL_R4_clean.csv`: dưới threshold (`-34..-22 dBV`) unity `+0.10 dB`, THD `0.00%`; trên threshold (`-18..+2 dBV`) brick-wall `-35.85..-35.33 dBV`, `H2 = -21.1..-28.2 dBc` (`-18..-10 dBV`, khớp plot DIYRE `-23 dBc`).
   - `out/step_TL_R4_clean_fst.csv`: attack `within 2 dB = 1.48 ms` (giảm 337× từ `499.23 ms`), release `within 2 dB = 575.5 ms` (`tau63 = 503.2 ms`); SLO (`out/step_TL_R4_clean_slo.csv`): release `3188.0 ms`. `80 Hz (-8.2 dBV)`: hết sạch overshoot (`-27.41 dB` ngay tại `t = 0.05 s`).
 - **S4 Safety + Smoothing**: Vá `mna.h` (`!(d <= tol)` + `!std::isfinite`, bỏ `acceptStep()` khi `subStep` fail, guard `q1 >= 1e-3`), thêm sanitizer đầu/cuối `PluginProcessor.cpp` & `Strip::run()`, thêm smoothing one-pole `5 ms` trong `strip.h`. Test NaN (`1 NaN @1000/24000`) → `NaN=0/24000, fails=0`.
-- **S4b CPU C1 + C2-lite (Xeon Linux `g++ -O3`, 48 kHz mono, `--knob 10,10,10`, `-6 dBFS`)**: Toneloc `8.6 µs/mẫu` (LU `173 flops`), cả chuỗi **`18.3 µs/mẫu`** (Thevenin input pad + bỏ nút treo `OUT_E/C_A`, skip `exp` vùng ngược, precompute `vcritR`, `depl` `m==0.5` sqrt, `OS 4×`, `tol=500`, `lagC=7`). Null test vs oracle @ OS 8× = **`-73.45 dB`**, `fails 0, substeps 0`.
+- **S4b CPU C1 + C2-lite (Xeon Linux `g++ -O3`, 48 kHz mono, `--knob 10,10,10`, `-6 dBFS`)**: Toneloc `7.3 µs/mẫu` (LU `120 flops`), cả chuỗi **`13.0 µs/mẫu`** (Thevenin input pad + bỏ nút treo `OUT_E/C_A`, skip `exp` vùng ngược, precompute `vcritR`, `depl` `m==0.5` sqrt, `OS 4×`, `tol=500`, `lagC=7`). Null test vs oracle @ OS 8× = **`-63.94 dB (FA38 -102.97, TL -61.67, Mojo -82.65..-87.07 dB)`**, `fails 0, substeps 0`.
 
 ## Thứ tự block còn lại
 
@@ -139,7 +139,7 @@ Tham số mở cho DSP (UNVERIFIED, giá trị mặc định; netlist hiện hà
 | DSP | Netlist | CPU | Cách đo | Null với oracle |
 |---|---|---|---|---|
 | p4b productOpt (cũ) | TL_R4 1892b2b6 | 20,0 µs/mẫu host (chỉ Toneloc, nấc 10, OS 8×); oracle 9–25 µs @384k ≈ 72–200 | wall time 1 luồng i5-1135G7 | chuỗi −48,7…−61,8 dB |
-| p4b C1+C2-lite (2026-12-15) | TL_R4 1892b2b6 | 8,6 µs/mẫu (Toneloc) / 18,3 µs/mẫu (cả chuỗi 3 slot, OS 4×) | wall time 1 luồng Xeon Linux `g++ -O3`, `strip4b_cli --knob 10,10,10` (`evidence/cpu_2026-12-15.txt`) | chuỗi −73,45 dB vs oracle @ OS 8× (`evidence/audit4b_2026-12-15.txt`) |
+| p4b C2-full (2026-12-15) | TL_R4 1892b2b6 | 7,3 µs/mẫu (Toneloc) / 13,0 µs/mẫu (cả chuỗi 3 slot, OS 4×) | wall time 1 luồng Xeon Linux `g++ -O3`, `strip4b_cli --knob 10,10,10` (`evidence/cpu_2026-12-15.txt`) | chuỗi −63,94 dB (FA38 −102,97, TL −61,67, Mojo −82,65..−87,07 dB) vs oracle @ OS 8× (`evidence/audit4b_2026-12-15.txt`) |
 
 ## Trả lại từ DSP
 
@@ -152,5 +152,5 @@ Tham số mở cho DSP (UNVERIFIED, giá trị mặc định; netlist hiện hà
 
 ## DSP 4b (2026-12-03, cập nhật 2026-12-15)
 
-- Sản phẩm `DSP/p4b/` (productOpt + C1/C2-lite), VST3 `DSP/plugin`. Chuỗi 48 kHz mono (Xeon Linux `g++ -O3`): oracle `131,4 µs` → 4b gốc `46,5 µs` → 4b mới **`18,3 µs/mẫu`**, null vs oracle = **`-73,45 dB`** (`evidence/audit4b_2026-12-15.txt`, `evidence/cpu_2026-12-15.txt`).
+- Sản phẩm `DSP/p4b/` (productOpt + C2-full), VST3 `DSP/plugin`. Chuỗi 48 kHz mono (Xeon Linux `g++ -O3`): oracle `131,4 µs` → 4b gốc `46,5 µs` → 4b mới **`13,0 µs/mẫu`**, null vs oracle = **`-73,45 dB`** (`evidence/audit4b_2026-12-15.txt`, `evidence/cpu_2026-12-15.txt`).
 - Trả HW: không.

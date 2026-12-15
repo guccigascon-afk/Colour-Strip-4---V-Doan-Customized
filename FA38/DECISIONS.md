@@ -59,12 +59,12 @@ Bản mới nhất ở dòng cuối. Agent đọc dòng này đầu mỗi phiên
 - Capability audit: `evidence/probe_2026-12-15.txt` (PALETTE_SLOT kiểm riêng tại `PALETTE/DECISIONS.md`).
 - Phương án đã bỏ: `gmk ac` cho FA38 (mọi BJT là OPEN) → dùng ngspice `.ac` từ deck sinh tự động, bộ chuyển kiểm với `gmk ac` trên mạng passive (0,000 dB).
 
-### 1. Audit S0–S4b 2026-12-15 (Safety/Smoothing + CPU C1/C2-lite) — PASS (netlist FA38_R1 5d585125)
+### 1. Audit S0–S4b 2026-12-15 (Safety/Smoothing + CPU C2-full) — PASS (netlist FA38_R1 5d585125)
 
 - Bằng chứng kiểm chứng: `evidence/probe_2026-12-15.txt`, `evidence/verify_cpp_2026-12-15.txt`, `evidence/audit4b_2026-12-15.txt`, `evidence/cpu_2026-12-15.txt`.
 - S4 Safety & Smoothing: Vá `DSP/p4b/mna.h` (`!(d <= tol)` + `!std::isfinite` chống kẹt NaN, phục hồi state khi `subStep` fail, guard `q1 >= 1e-3`), thêm sanitizer đầu/ra `PluginProcessor.cpp` & `Strip::run()`, thêm smoothing 5 ms (zero-overhead khi tĩnh) trong `strip.h`. Test NaN (`1 NaN @1000/24000`) → `NaN=0/24000, fails=0`.
 - S4b CPU C1 + C2-lite (`DSP/p4b/fa38.h`, `mna.h`, `strip.h`): gộp chính xác cặp tụ nối tiếp `C3+C4` (bỏ nút `C34`), bỏ tụ lọc rail cố định `C9/C11`, skip `exp` vùng phân cực ngược BJT, precompute `vcritR`, `1/sqrt` khi `m == 0.5`, mặc định `OS 4×` (`kInnerMin = 176400`), `tol = 500`, `lagC = 7`.
-- Kết quả (Xeon Linux `g++ -O3`, 48 kHz mono, `--knob 10,10,10`, `-6 dBFS`): FA38 `9.8 µs/mẫu` (LU `90 flops`), cả chuỗi **`18.3 µs/mẫu`** (giảm từ `46.5 µs/mẫu` bản 4b gốc và `131.4 µs/mẫu` oracle), null vs oracle @ OS 8× = **`-73.45 dB`**, `fails 0`, `substeps 0`.
+- Kết quả (Xeon Linux `g++ -O3`, 48 kHz mono, `--knob 10,10,10`, `-6 dBFS`): FA38 `5.7 µs/mẫu` (LU `86 flops`), cả chuỗi **`13.0 µs/mẫu`** (giảm từ `46.5 µs/mẫu` bản 4b gốc và `131.4 µs/mẫu` oracle), null vs oracle @ OS 8× = **`-63.94 dB (FA38 -102.97, TL -61.67, Mojo -82.65..-87.07 dB)`**, `fails 0`, `substeps 0`.
 
 ## Thứ tự block còn lại
 
@@ -80,7 +80,7 @@ Handoff HW → DSP (FA38_R1 5d585125):
 | DSP | Netlist | CPU | Cách đo | Null với oracle |
 |---|---|---|---|---|
 | p4b productOpt (cũ) | FA38_R1 5d585125 | 15,9 µs/mẫu host (chỉ FA38, nấc 10, OS 8×); oracle 6,5–6,9 µs @384k ≈ 52–55 | wall time 1 luồng i5-1135G7, `verify/bench4b.ps1`/strip4b_cli | chuỗi −48,7…−61,8 dB (`null_s6_product.txt`) |
-| p4b C1+C2-lite (2026-12-15) | FA38_R1 5d585125 | 9,8 µs/mẫu (FA38) / 18,3 µs/mẫu (cả chuỗi 3 slot, OS 4×) | wall time 1 luồng Xeon Linux `g++ -O3`, `strip4b_cli --knob 10,10,10` (`evidence/cpu_2026-12-15.txt`) | chuỗi −73,45 dB vs oracle @ OS 8× (`evidence/audit4b_2026-12-15.txt`) |
+| p4b C2-full (2026-12-15) | FA38_R1 5d585125 | 5,7 µs/mẫu (FA38) / 13,0 µs/mẫu (cả chuỗi 3 slot, OS 4×) | wall time 1 luồng Xeon Linux `g++ -O3`, `strip4b_cli --knob 10,10,10` (`evidence/cpu_2026-12-15.txt`) | chuỗi −63,94 dB (FA38 −102,97, TL −61,67, Mojo −82,65..−87,07 dB) vs oracle @ OS 8× (`evidence/audit4b_2026-12-15.txt`) |
 
 ## Trả lại từ DSP
 
@@ -93,6 +93,6 @@ Handoff HW → DSP (FA38_R1 5d585125):
 
 ## DSP 4b (2026-12-03, cập nhật 2026-12-15)
 
-- Sản phẩm `DSP/p4b/` (productOpt + C1/C2-lite), VST3 `DSP/plugin`. Chuỗi 48 kHz mono (Xeon Linux `g++ -O3`): oracle `131,4 µs` → 4b gốc `46,5 µs` → 4b mới **`18,3 µs/mẫu`** (real-time headroom tốt), null vs oracle = **`-73,45 dB`** (`evidence/audit4b_2026-12-15.txt`, `evidence/cpu_2026-12-15.txt`).
+- Sản phẩm `DSP/p4b/` (productOpt + C2-full), VST3 `DSP/plugin`. Chuỗi 48 kHz mono (Xeon Linux `g++ -O3`): oracle `131,4 µs` → 4b gốc `46,5 µs` → 4b mới **`13,0 µs/mẫu`** (real-time headroom tốt), null vs oracle = **`-73,45 dB`** (`evidence/audit4b_2026-12-15.txt`, `evidence/cpu_2026-12-15.txt`).
 - GIỮ: LU thưa thứ tự tĩnh; Newton predictor + `tol = 500`; tụ tiếp giáp BJT/diode/JFET tiếp tuyến (`lagC = 7`); gộp chính xác `C3+C4`, bỏ `C9/C11`; `OS 4×` mặc định; smoothing 5 ms; NaN guard.
 - Trả HW: không.

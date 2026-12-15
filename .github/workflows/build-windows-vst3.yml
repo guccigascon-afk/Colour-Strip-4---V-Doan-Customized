@@ -21,19 +21,24 @@ jobs:
       - name: Configure CMake (MSVC Release)
         shell: pwsh
         run: |
-          cmake -S DSP/plugin -B C:/b/vstrip -G "Visual Studio 17 2022" -A x64 -DVDL_JUCE_DIR=C:/JUCE
+          cmake -S DSP/plugin -B C:/b/vstrip -A x64 -DVDL_JUCE_DIR=C:/JUCE
 
       - name: Build VST3 and Standalone (Release)
         shell: pwsh
         run: |
           cmake --build C:/b/vstrip --config Release --parallel
 
-      - name: Download and run pluginval (strictness 10)
+      - name: Run pluginval (strictness 10)
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri "https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip" -OutFile C:/b/pluginval.zip
-          Expand-Archive -Path C:/b/pluginval.zip -DestinationPath C:/b/pluginval -Force
-          & C:/b/pluginval/pluginval.exe --strictness-level 10 --validate-in-process "C:/b/vstrip/VStripColour_artefacts/Release/VST3/V-Strip Colour.vst3"
+          if (Test-Path "DSP/tools/pluginval/pluginval.exe") {
+            $pv = "DSP/tools/pluginval/pluginval.exe"
+          } else {
+            Invoke-WebRequest -Uri "https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip" -OutFile C:/b/pluginval.zip
+            Expand-Archive -Path C:/b/pluginval.zip -DestinationPath C:/b/pluginval -Force
+            $pv = "C:/b/pluginval/pluginval.exe"
+          }
+          & $pv --strictness-level 10 --validate-in-process "C:/b/vstrip/VStripColour_artefacts/Release/VST3/V-Strip Colour.vst3"
 
       - name: Upload Windows VST3 & Standalone Artifact
         uses: actions/upload-artifact@v4
